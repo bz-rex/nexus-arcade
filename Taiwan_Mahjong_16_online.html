@@ -2578,6 +2578,32 @@
     border-color: rgba(253, 224, 71, 0.75);
     color: #fef3c7;
     font-weight: 800;
+    transition: box-shadow 0.2s ease, filter 0.2s ease, transform 0.2s ease;
+  }
+  .hud-btn.chat-pill.has-unread {
+    background: linear-gradient(180deg, #fbbf24 0%, #d97706 100%);
+    border-color: #fef9c3;
+    color: #1c1108;
+    animation: chatUnreadGlow 1.05s ease-in-out infinite;
+  }
+  .hud-btn.chat-pill.has-unread .chat-unread-badge {
+    animation: chatBadgeBounce 1.05s ease-in-out infinite;
+  }
+  @keyframes chatUnreadGlow {
+    0%, 100% {
+      box-shadow: 0 0 0 0 rgba(250, 204, 21, 0.9), 0 0 10px rgba(250, 204, 21, 0.75);
+      filter: brightness(1);
+      transform: scale(1);
+    }
+    50% {
+      box-shadow: 0 0 0 7px rgba(250, 204, 21, 0), 0 0 22px rgba(254, 240, 138, 1);
+      filter: brightness(1.24);
+      transform: scale(1.06);
+    }
+  }
+  @keyframes chatBadgeBounce {
+    0%, 100% { transform: scale(1); }
+    50% { transform: scale(1.2); }
   }
   .chat-unread-badge {
     display: inline-flex;
@@ -9422,10 +9448,15 @@ class MahjongUI {
 
   updateChatBadge() {
     const badge = document.getElementById('chat-unread-hud');
-    if (!badge) return;
+    const btn = document.getElementById('btn-chat-hud');
     const n = NetMJ.unreadChat || 0;
-    badge.textContent = n > 99 ? '99+' : String(n);
-    badge.classList.toggle('hidden', n <= 0);
+    if (badge) {
+      badge.textContent = n > 99 ? '99+' : String(n);
+      badge.classList.toggle('hidden', n <= 0);
+    }
+    if (btn) {
+      btn.classList.toggle('has-unread', n > 0);
+    }
   }
 
   showSeatSpeechBubble(entry) {
@@ -9505,6 +9536,7 @@ class MahjongUI {
     document.getElementById('modal-gameover').classList.remove('open');
     document.getElementById('modal-lobby').classList.add('open');
     this.toggleInGameChat(false);
+    NetMJ.setChatOpen(true); // Lobby chat feed is directly visible on screen
     this.renderLobby();
     this.updateOrientationState();
   }
@@ -9918,6 +9950,7 @@ class MahjongUI {
     this.mySeat = 0;
     document.getElementById('modal-lobby').classList.remove('open');
     document.getElementById('modal-setup').classList.remove('open');
+    NetMJ.setChatOpen(!document.getElementById('ingame-chat-panel').classList.contains('hidden'));
     NetMJ.broadcastRoomUpdate();
     NetMJ.pushSystemChat('🀄 四方就座完成，開桌洗牌！');
 
@@ -10143,8 +10176,12 @@ class MahjongUI {
     const myS = NetMJ.mySeat();
     this.mySeat = (myS >= 0 && myS < 4) ? myS : 0;
 
+    const wasInLobby = document.getElementById('modal-lobby').classList.contains('open');
     document.getElementById('modal-setup').classList.remove('open');
     document.getElementById('modal-lobby').classList.remove('open');
+    if (wasInLobby) {
+      NetMJ.setChatOpen(!document.getElementById('ingame-chat-panel').classList.contains('hidden'));
+    }
 
     const prevHandNum = this.game.handNumber;
     const prevPhase = this.game.phase;
