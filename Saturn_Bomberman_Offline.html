@@ -504,7 +504,10 @@ html, body {
       <span>手機虛擬搖桿顯示</span>
       <select id="set-touch"><option value="auto">自動偵測（推薦）</option><option value="on">永遠顯示</option><option value="off">隱藏</option></select>
     </div>
-    <div style="margin-top:10px; font-weight:800; color:#7dd3fc; font-size:13px;">點擊按鈕自訂鍵位（P1 / P2）：</div>
+    <div style="margin-top:10px; display:flex; align-items:center; justify-content:space-between; gap:8px;">
+      <span style="font-weight:800; color:#7dd3fc; font-size:13px;">點擊按鈕自訂鍵位（P1 / P2）：</span>
+      <button id="btn-reset-keys" class="tb-btn" type="button">🔄 恢復預設鍵位</button>
+    </div>
     <div class="kb-row" style="color:#94a3b8; font-weight:800;"><span>功能</span><span>玩家 1P</span><span>玩家 2P</span></div>
     <div id="keybind-body"></div>
   </div>
@@ -680,6 +683,13 @@ try {
       saveData = Object.assign({}, DEFAULT_SAVE, p);
       saveData.p1Keys = Object.assign({}, DEFAULT_SAVE.p1Keys, p.p1Keys || {});
       saveData.p2Keys = Object.assign({}, DEFAULT_SAVE.p2Keys, p.p2Keys || {});
+      // Auto-repair corrupted/duplicate keybinds (e.g. if an earlier accidental rebind bound 2 directions to 1 key or Escape!)
+      for (const kset of ["p1Keys", "p2Keys"]) {
+        const vals = Object.values(saveData[kset]);
+        if (new Set(vals).size < vals.length || vals.includes("Escape")) {
+          saveData[kset] = Object.assign({}, DEFAULT_SAVE[kset]);
+        }
+      }
       saveData.stars = Object.assign({}, p.stars || {});
     }
   }
@@ -1051,6 +1061,8 @@ const Game = {
     this.screen = "PLAYING";
     this.paused = false;
     this.resultInfo = null;
+    if (document.activeElement && document.activeElement.blur) document.activeElement.blur();
+    Input.clearAll();
     this.resetArenaCollections();
     this.timer = S.time || 180;
     this.hurryUp = false;
@@ -1129,6 +1141,8 @@ const Game = {
     this.screen = "PLAYING";
     this.paused = false;
     this.resultInfo = null;
+    if (document.activeElement && document.activeElement.blur) document.activeElement.blur();
+    Input.clearAll();
     this.resetArenaCollections();
     this.timer = 150;
     this.hurryUp = false;
@@ -1373,10 +1387,12 @@ const Game = {
     if (this.cellAt(c, r) === T_HARD || this.cellAt(c, r) === T_PRESS) return false;
     if (this.bombs.some(b => !b.thrown && b.c === c && b.r === r)) return false;
 
-    const passOwners = new Set();
+    const passOwners = new Set([p.id]);
+    const rad = Math.round(TILE * 0.325) + 1;
     for (const other of this.players) {
       if (!other.alive) continue;
-      if (Math.floor(other.x / TILE) === c && Math.floor(other.y / TILE) === r) {
+      if (other.x + rad > c * TILE && other.x - rad < (c + 1) * TILE &&
+          other.y + rad > r * TILE && other.y - rad < (r + 1) * TILE) {
         passOwners.add(other.id);
       }
     }
@@ -1906,11 +1922,13 @@ const Game = {
       // Apply movement with silky-smooth Corner-Nudge (Pixel Slide!)
       this.moveBomber(p, mx * spd + pushX, my * spd + pushY, dt);
 
-      // Update bomb pass-through exit check
+      // Update bomb pass-through exit check (exact AABB separation -> NEVER traps player at 60/120/144/240Hz!)
+      const pRad = Math.round(TILE * 0.325) + 1;
       for (const b of this.bombs) {
         if (b.passOwners.has(p.id)) {
-          const dist = Math.hypot(p.x - b.x, p.y - b.y);
-          if (dist > TILE * 0.78) b.passOwners.delete(p.id);
+          const overlapsBomb = (p.x + pRad > b.c * TILE) && (p.x - pRad < (b.c + 1) * TILE) &&
+                               (p.y + pRad > b.r * TILE) && (p.y - pRad < (b.r + 1) * TILE);
+          if (!overlapsBomb) b.passOwners.delete(p.id);
         }
       }
 
@@ -2117,6 +2135,14 @@ const Game = {
       };
       if (checkBox(nx, ny)) {
         p.x = nx; p.y = ny;
+      } else if (!checkBox(p.x, p.y)) {
+        // Emergency self-unstick: if hitbox ever slightly grazed a solid edge, gently slide toward open current tile center!
+        const curC = Math.floor(p.x / TILE), curR = Math.floor(p.y / TILE);
+        const cx = (curC + 0.5) * TILE, cy = (curR + 0.5) * TILE;
+        const pull = 160 * dt;
+        const sx = cx - p.x, sy = cy - p.y;
+        if (Math.abs(sx) > 0.2) p.x += Math.sign(sx) * Math.min(Math.abs(sx), pull);
+        if (Math.abs(sy) > 0.2) p.y += Math.sign(sy) * Math.min(Math.abs(sy), pull);
       } else {
         // Silky-Smooth Corner-Nudge (Classic Saturn Bomberman feel!)
         const nudge = 135 * dt;
@@ -2819,6 +2845,19 @@ const Game = {
       }
     }
 
+    // 13. Clear Visual Pause Overlay (so accidental Esc never feels like a frozen/stuck game!)
+    if (this.paused && this.screen === "PLAYING") {
+      ctx.fillStyle = "rgba(7, 11, 24, 0.72)";
+      ctx.fillRect(0, 0, CW, CH);
+      ctx.fillStyle = "rgba(15, 23, 42, 0.94)";
+      ctx.beginPath(); ctx.roundRect(CW / 2 - 190, CH / 2 - 42, 380, 84, 14); ctx.fill();
+      ctx.strokeStyle = "#fde047"; ctx.lineWidth = 2.5; ctx.stroke();
+      ctx.fillStyle = "#fde047"; ctx.font = "900 22px 'Microsoft JhengHei', sans-serif"; ctx.textAlign = "center";
+      ctx.fillText("⏸ 遊戲暫停中", CW / 2, CH / 2 - 4);
+      ctx.fillStyle = "#cbd5e1"; ctx.font = "700 13px 'Microsoft JhengHei', sans-serif";
+      ctx.fillText("按 Esc 鍵 或 點擊畫面 即可繼續遊戲", CW / 2, CH / 2 + 24);
+    }
+
     ctx.restore();
   },
 
@@ -2968,6 +3007,19 @@ const Game = {
       ctx.fillStyle = "#0f172a";
       ctx.beginPath(); ctx.arc(-6, 7, 2.1, 0, Math.PI * 2); ctx.arc(6, 7, 2.1, 0, Math.PI * 2); ctx.fill();
     }
+    // 13. Clear Visual Pause Overlay (so accidental Esc never feels like a frozen/stuck game!)
+    if (this.paused && this.screen === "PLAYING") {
+      ctx.fillStyle = "rgba(7, 11, 24, 0.72)";
+      ctx.fillRect(0, 0, CW, CH);
+      ctx.fillStyle = "rgba(15, 23, 42, 0.94)";
+      ctx.beginPath(); ctx.roundRect(CW / 2 - 190, CH / 2 - 42, 380, 84, 14); ctx.fill();
+      ctx.strokeStyle = "#fde047"; ctx.lineWidth = 2.5; ctx.stroke();
+      ctx.fillStyle = "#fde047"; ctx.font = "900 22px 'Microsoft JhengHei', sans-serif"; ctx.textAlign = "center";
+      ctx.fillText("⏸ 遊戲暫停中", CW / 2, CH / 2 - 4);
+      ctx.fillStyle = "#cbd5e1"; ctx.font = "700 13px 'Microsoft JhengHei', sans-serif";
+      ctx.fillText("按 Esc 鍵 或 點擊畫面 即可繼續遊戲", CW / 2, CH / 2 + 24);
+    }
+
     ctx.restore();
   },
 
@@ -3094,19 +3146,31 @@ const Input = {
       l: this.keys.has(map.left) || (allowAltP1 && this.keys.has("KeyA")) || t.l || gp.l,
       r: this.keys.has(map.right) || (allowAltP1 && this.keys.has("KeyD")) || t.r || gp.r,
       bomb: this.keys.has(map.bomb) || (allowAltP1 && this.keys.has("Space")) || t.bomb || gp.bomb,
-      spec: this.keys.has(map.special) || (allowAltP1 && (this.keys.has("ShiftLeft") || this.keys.has("KeyE"))) || t.spec || gp.spec,
+      spec: this.keys.has(map.special) || (allowAltP1 && (this.keys.has("ShiftLeft") || this.keys.has("ShiftRight") || this.keys.has("KeyE"))) || t.spec || gp.spec,
     };
   },
 
   init() {
     window.addEventListener("keydown", (e) => {
-      if (document.activeElement && (document.activeElement.tagName === "INPUT" || document.activeElement.tagName === "TEXTAREA")) {
-        return; // Don't hijack chat typing!
+      const ae = document.activeElement;
+      if (ae && (ae.tagName === "INPUT" || ae.tagName === "TEXTAREA") && ae.offsetParent !== null) {
+        return; // Don't hijack active visible chat/code typing!
       }
       if (this.rebinding) {
         e.preventDefault();
+        if (e.code === "Escape") {
+          this.rebinding = null;
+          UI.renderKeybindTable();
+          UI.toast("已取消改鍵");
+          return;
+        }
         const { player, action } = this.rebinding;
-        saveData[player === "p2" ? "p2Keys" : "p1Keys"][action] = e.code;
+        const tbl = saveData[player === "p2" ? "p2Keys" : "p1Keys"];
+        // Swap if this key is already bound to another action of the same player so directions never duplicate!
+        for (const k of Object.keys(tbl)) {
+          if (k !== action && tbl[k] === e.code) tbl[k] = tbl[action];
+        }
+        tbl[action] = e.code;
         persistSave();
         this.rebinding = null;
         UI.renderKeybindTable();
@@ -3115,11 +3179,19 @@ const Input = {
       }
       if (["ArrowUp","ArrowDown","ArrowLeft","ArrowRight","Space"].includes(e.code)) e.preventDefault();
       Sound.unlock();
-      this.keys.add(e.code);
-      if (e.code === "Escape" && Game.screen === "PLAYING") {
-        Game.paused = !Game.paused;
-        UI.toast(Game.paused ? "⏸ 遊戲暫停" : "▶ 繼續遊戲", 1200);
+      if (e.code === "Escape") {
+        // Close open modal or chat drawer first before toggling pause!
+        const openMod = document.querySelector(".modal-backdrop.open");
+        if (openMod) { UI.closeModal(openMod.id); return; }
+        if (Chat.open) { Chat.toggle(false); return; }
+        if (Game.screen === "PLAYING") {
+          Game.paused = !Game.paused;
+          if (!Game.paused) this.clearAll();
+          UI.toast(Game.paused ? "⏸ 遊戲暫停（按 Esc 或點畫面繼續）" : "▶ 繼續遊戲", 1600);
+        }
+        return;
       }
+      this.keys.add(e.code);
     });
     window.addEventListener("keyup", (e) => this.keys.delete(e.code));
     window.addEventListener("blur", () => this.clearAll());
@@ -3464,6 +3536,8 @@ const Chat = {
       this.syncUnreadUI();
       const log = document.getElementById("chat-log");
       log.scrollTop = log.scrollHeight;
+    } else if (document.activeElement && document.activeElement.blur) {
+      document.activeElement.blur();
     }
   },
 
@@ -3524,8 +3598,12 @@ const UI = {
     this.toastTimer = setTimeout(() => el.classList.remove("show"), ms);
   },
 
-  openModal(id) { Input.clearAll(); document.getElementById(id).classList.add("open"); },
-  closeModal(id) { document.getElementById(id).classList.remove("open"); },
+  openModal(id) { Input.clearAll(); Input.rebinding = null; document.getElementById(id).classList.add("open"); },
+  closeModal(id) {
+    Input.rebinding = null;
+    document.getElementById(id).classList.remove("open");
+    if (document.activeElement && document.activeElement.blur) document.activeElement.blur();
+  },
 
   syncScreens() {
     document.getElementById("overlay-title").classList.toggle("hidden", Game.screen !== "TITLE");
@@ -3761,9 +3839,28 @@ const UI = {
     sSfx.addEventListener("input", () => { saveData.sfxVol = parseInt(sSfx.value, 10); persistSave(); });
     sTouch.addEventListener("change", () => { saveData.showTouch = sTouch.value; persistSave(); this.syncTouchVisibility(); });
 
-    // Modals close
+    // Modals close & Reset Default Keys & Click canvas to unpause
+    const btnResetKeys = document.getElementById("btn-reset-keys");
+    if (btnResetKeys) {
+      btnResetKeys.addEventListener("click", () => {
+        saveData.p1Keys = Object.assign({}, DEFAULT_SAVE.p1Keys);
+        saveData.p2Keys = Object.assign({}, DEFAULT_SAVE.p2Keys);
+        Input.rebinding = null;
+        persistSave();
+        this.renderKeybindTable();
+        this.toast("🔄 已恢復預設鍵位！");
+      });
+    }
+    const cvEl = document.getElementById("game-canvas");
+    if (cvEl) {
+      cvEl.addEventListener("pointerdown", () => {
+        if (Game.paused && Game.screen === "PLAYING") {
+          Game.paused = false; Input.clearAll(); UI.toast("▶ 繼續遊戲", 1000);
+        }
+      });
+    }
     document.querySelectorAll("[data-close]").forEach(b => b.addEventListener("click", () => this.closeModal(b.dataset.close)));
-    document.querySelectorAll(".modal-backdrop").forEach(bd => bd.addEventListener("click", (e) => { if (e.target === bd) bd.classList.remove("open"); }));
+    document.querySelectorAll(".modal-backdrop").forEach(bd => bd.addEventListener("click", (e) => { if (e.target === bd) this.closeModal(bd.id); }));
     window.addEventListener("resize", () => this.syncTouchVisibility());
   }
 };
@@ -3825,7 +3922,7 @@ window.__SATURN_BOMB_TEST__ = {
   damageBoss: (n) => Game.damageBoss(n),
   triggerHurryUp: () => { Game.timer = 44; Game.update(0.1); },
   simulateIncomingChat: (from, text) => Chat.push(from, text, false),
-  stepFrames: (n) => { for (let i = 0; i < n; i++) Game.update(1 / 60); Game.render(ctx); UI.renderHud(); }
+  stepFrames: (n, dt = 1 / 60) => { for (let i = 0; i < n; i++) Game.update(dt); Game.render(ctx); UI.renderHud(); }
 };
 
 })();
