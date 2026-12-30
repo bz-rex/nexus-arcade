@@ -1,0 +1,15 @@
+[package]
+name = "saturn_bomberman_core"
+version = "0.2.0"
+edition = "2021"
+description = "Deterministic Rust/WASM simulation, BFS AI, 5-Boss engine & Rollback snapshot core for Saturn Bomberman HTML5"
+
+[lib]
+crate-type = ["cdylib", "rlib"]
+
+[profile.release]
+opt-level = "z"
+lto = true
+codegen-units = 1
+panic = "abort"
+strip = true
