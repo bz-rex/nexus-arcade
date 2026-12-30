@@ -78,6 +78,11 @@ html, body {
 .hud-pill { background: rgba(30, 41, 59, 0.85); border: 1px solid #334155; border-radius: 999px; padding: 2px 9px; font-weight: 700; white-space: nowrap; }
 .hud-pill.gold { border-color: #f59e0b; color: #fde047; background: rgba(120, 53, 15, 0.45); }
 .hud-pill.danger { border-color: #ef4444; color: #fecaca; background: rgba(153, 27, 27, 0.55); }
+@keyframes tirraPillPulse {
+  0%, 100% { box-shadow: 0 0 6px rgba(56, 189, 248, 0.55); border-color: #38bdf8; }
+  50% { box-shadow: 0 0 14px rgba(125, 211, 252, 0.95); border-color: #bae6fd; }
+}
+.hud-pill.tirra { border-color: #38bdf8; color: #e0f2fe; background: linear-gradient(180deg, rgba(2,132,199,0.72) 0%, rgba(3,105,161,0.72) 100%); animation: tirraPillPulse 1.6s ease-in-out infinite; }
 
 #stage-wrap {
   position: relative; flex: 1 1 auto; min-height: 0; width: 100%;
@@ -214,14 +219,28 @@ html, body {
 /* Modals */
 .modal-backdrop { position: fixed; inset: 0; z-index: 50; background: rgba(0,0,0,0.78); display: none; align-items: center; justify-content: center; padding: 12px; touch-action: auto; }
 .modal-backdrop.open { display: flex; }
-.modal-box { width: min(500px, 95vw); max-height: 88dvh; overflow-y: auto; touch-action: pan-y; background: linear-gradient(180deg, #131f3f 0%, #090f22 100%); border: 1.5px solid #38bdf8; border-radius: 16px; padding: 16px; }
+.modal-box { width: min(540px, 95vw); max-height: 88dvh; overflow-y: auto; touch-action: pan-y; background: linear-gradient(180deg, #131f3f 0%, #090f22 100%); border: 1.5px solid #38bdf8; border-radius: 16px; padding: 16px; }
 .kb-row { display: grid; grid-template-columns: 1.4fr 1fr 1fr; gap: 6px; align-items: center; padding: 5px 0; border-bottom: 1px solid rgba(56,189,248,0.15); font-size: 12.5px; }
+.guide-sec { background: rgba(15, 23, 42, 0.78); border: 1px solid #334155; border-radius: 11px; padding: 10px 12px; margin-bottom: 10px; font-size: 12.5px; line-height: 1.6; color: #e2e8f0; }
+.guide-sec.tirra-box { border-color: #38bdf8; background: linear-gradient(180deg, rgba(14,116,144,0.34) 0%, rgba(15,23,42,0.86) 100%); }
+.guide-sec h3 { margin: 0 0 6px; font-size: 14px; color: #fde047; }
+.guide-sec.tirra-box h3 { color: #7dd3fc; }
+.guide-sec ul { margin: 0; padding-left: 18px; }
+.guide-sec li { margin-bottom: 3px; }
+.kbd { display: inline-block; padding: 1px 6px; border-radius: 5px; background: #1e293b; border: 1px solid #64748b; color: #fef08a; font-size: 11.5px; font-weight: 800; }
+.pu-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 6px; }
+.pu-chip { background: rgba(30,41,59,0.75); border: 1px solid #334155; border-radius: 8px; padding: 5px 8px; font-size: 11.5px; line-height: 1.4; }
+.pu-chip b { color: #fde047; display: block; font-size: 12px; }
+@media (max-width: 480px) { .pu-grid { grid-template-columns: 1fr; } }
 
 #toast {
-  position: fixed; top: 50px; left: 50%; transform: translateX(-50%); z-index: 65;
+  position: fixed; top: 48px; left: 50%; transform: translateX(-50%); z-index: 65;
+  max-width: calc(100vw - 24px);
   background: rgba(15,23,42,0.96); border: 1.5px solid #facc15; color: #fef08a;
-  padding: 6px 14px; border-radius: 999px; font-size: 12.5px; font-weight: 800;
-  opacity: 0; pointer-events: none; transition: opacity 0.2s; white-space: nowrap;
+  padding: 7px 14px; border-radius: 12px; font-size: 12.5px; font-weight: 800;
+  text-align: center; line-height: 1.4; white-space: normal; word-break: keep-all;
+  opacity: 0; pointer-events: none; transition: opacity 0.2s;
+  box-shadow: 0 8px 24px rgba(0,0,0,0.65);
 }
 #toast.show { opacity: 1; }
 
@@ -249,6 +268,7 @@ html, body {
     </div>
     <div class="toolbar">
       <button id="btn-home" class="tb-btn" type="button">🏠<span class="lbl-long"> 主選單</span></button>
+      <button id="btn-guide" class="tb-btn" type="button">📖<span class="lbl-long"> 玩法</span></button>
       <button id="btn-online-tb" class="tb-btn tb-btn-online" type="button">🌐<span class="lbl-long"> 連線</span></button>
       <button id="btn-chat" class="tb-btn" type="button">💬<span class="lbl-long"> 聊天室</span><span id="chat-badge">0</span></button>
       <button id="btn-settings" class="tb-btn" type="button">⚙<span class="lbl-long"> 改鍵</span></button>
@@ -414,6 +434,60 @@ html, body {
       <select id="online-map"><option value="0">經典草地</option><option value="1">輸送帶工廠</option><option value="2">傳送門迷宮</option><option value="3">冰晶滑道</option><option value="4">恐龍蛋樂園</option></select>
     </div>
     <button id="btn-online-start" class="cta-btn cta-battle" style="width:100%; margin-top:8px;" type="button" disabled>🚀 開始連線大亂鬥（連線後啟用）</button>
+  </div>
+</div>
+
+<!-- Controls, Tirra Mount & Powerups Guide Modal -->
+<div id="modal-guide" class="modal-backdrop">
+  <div class="modal-box">
+    <div class="panel-head">
+      <h2>📖 操作說明・恐龍座騎＆全道具圖鑑</h2>
+      <button class="tb-btn" data-close="modal-guide" type="button">關閉</button>
+    </div>
+
+    <div class="guide-sec tirra-box">
+      <h3>🦖 恐龍蛋（🥚）與提拉座騎操作指南</h3>
+      <ul>
+        <li><b>自動孵化騎乘：</b>炸開磚塊出現 <b>🥚 恐龍蛋</b> 後，直接走過去撿起即會<b>自動孵化並騎乘「藍色提拉恐龍」</b>，不需另外按鍵上馬！</li>
+        <li><b>移動加速：</b>騎乘期間走路速度自動大幅提升，靈活繞背與躲避爆風。</li>
+        <li><b>提拉高速衝刺：</b>騎乘時按特技鍵（鍵盤 <span class="kbd">X</span> / <span class="kbd">E</span> / <span class="kbd">Shift</span>、手機右下 <span class="kbd">🦖 衝刺</span>、手把 <span class="kbd">B</span> 鍵）即可朝面對方向爆發高速衝刺（冷卻 1.8 秒）。</li>
+        <li><b>抵擋致命一擊：</b>被炸彈或敵人擊中時，提拉會挺身幫你<b>抵擋 1 次致命傷害</b>並賜予短暫無敵時間！</li>
+      </ul>
+    </div>
+
+    <div class="guide-sec">
+      <h3>🎮 鍵盤・手機觸控・搖桿操作對照</h3>
+      <ul>
+        <li><b>玩家 1P：</b><span class="kbd">↑↓←→</span>（單人亦支援 <span class="kbd">WASD</span>）移動 ｜ <span class="kbd">Z</span> / <span class="kbd">Space</span> 放炸彈 ｜ <span class="kbd">X</span> / <span class="kbd">Shift</span> / <span class="kbd">E</span> 特技（恐龍衝刺／遙控引爆／手套拋彈）</li>
+        <li><b>同機 2P：</b><span class="kbd">WASD</span> 移動 ｜ <span class="kbd">Space</span> 放炸彈 ｜ <span class="kbd">E</span> 特技（可在「⚙ 改鍵」自由調整）</li>
+        <li><b>手機觸控：</b>左側 360° 防卡死虛擬搖桿 ｜ 右側 <span class="kbd">💣 放彈</span> 與智慧切換 <span class="kbd">🦖 衝刺</span> / <span class="kbd">📡 引爆</span> / <span class="kbd">🥊 拋彈</span> 鈕</li>
+        <li><b>遊戲手把：</b>支援 USB／藍牙手把即插即用（十字鍵／類比移動、<span class="kbd">A</span> 放彈、<span class="kbd">B</span> 特技）</li>
+      </ul>
+    </div>
+
+    <div class="guide-sec">
+      <h3>🎁 全 10 種經典道具效果</h3>
+      <div class="pu-grid">
+        <div class="pu-chip"><b>🥚 恐龍蛋（提拉）</b>撿起自動孵化騎乘，加速＋衝刺＋擋 1 傷</div>
+        <div class="pu-chip"><b>🔥 火力提升</b>炸彈十字火焰射程 ＋1 格</div>
+        <div class="pu-chip"><b>💣 炸彈增量</b>同時可放置的炸彈上限 ＋1 顆</div>
+        <div class="pu-chip"><b>👟 加速溜冰鞋</b>永久提升步行移動速度</div>
+        <div class="pu-chip"><b>👢 踢炸彈靴</b>走向炸彈直接將炸彈踢飛滑行</div>
+        <div class="pu-chip"><b>🥊 力量手套</b>站在／面對炸彈按特技鍵拋越牆壁</div>
+        <div class="pu-chip"><b>📡 遙控引爆器</b>放下後按特技鍵隨時遙控引爆</div>
+        <div class="pu-chip"><b>👻 穿牆披風</b>可直接穿越可破壞的軟磚塊</div>
+        <div class="pu-chip"><b>☀ 滿級火焰</b>瞬間將炸彈火焰射程升至最大 8 格</div>
+        <div class="pu-chip"><b>💀 惡魔骷髏</b>隨機負面異常狀態（碰觸對手可傳染）</div>
+      </div>
+    </div>
+
+    <div class="guide-sec" style="margin-bottom:0;">
+      <h3>💡 闖關＆大亂鬥秘訣</h3>
+      <ul>
+        <li><b>單人 5 大世界：</b>消滅所有敵人後，走入藍色旋轉傳送門即可通關（每世界第 4 關為巨型多階段 Boss 戰）。</li>
+        <li><b>4～8 人大亂鬥：</b>倒數 45 秒進入 <b>HURRY UP!</b> 落磚縮圈；淘汰後可於場外操控<b>復仇車</b>往場內投彈，炸死對手立刻滿血復活！</li>
+      </ul>
+    </div>
   </div>
 </div>
 
@@ -822,6 +896,7 @@ const Game = {
       skull: null,
       skullT: 0,
       dashT: 0,
+      dashCd: 0,
       warpCd: 0,
       hp: opts.hp || 1,
       maxHp: opts.hp || 1,
@@ -1198,10 +1273,12 @@ const Game = {
       }
     }
     // 3. Tirra Dino Turbo Dash!
-    if (p.hasTirra && p.dashT <= 0) {
+    if (p.hasTirra && p.dashT <= 0 && p.dashCd <= 0) {
       p.dashT = 0.55;
+      p.dashCd = 1.8;
       Sound.sfx("kick");
-      this.spawnBurst(p.x, p.y + 8, "#38bdf8", 8);
+      this.spawnBurst(p.x, p.y + 8, "#38bdf8", 12);
+      this.addFloat(p.x, p.y - 24, "🦖 提拉衝刺！", "#7dd3fc");
       return;
     }
     // 4. Stop kicked bomb owned by player
@@ -1317,15 +1394,30 @@ const Game = {
     if (type === PU_FIRE) { p.fire = Math.min(8, p.fire + 1); this.addFloat(p.x, p.y - 16, "🔥 火力+1", "#fb923c"); }
     else if (type === PU_BOMB) { p.bombsMax = Math.min(8, p.bombsMax + 1); this.addFloat(p.x, p.y - 16, "💣 炸彈+1", "#60a5fa"); }
     else if (type === PU_SPEED) { p.speed = Math.min(5, p.speed + 1); this.addFloat(p.x, p.y - 16, "👟 速度+1", "#38bdf8"); }
-    else if (type === PU_KICK) { p.kick = true; this.addFloat(p.x, p.y - 16, "👢 踢炸彈!", "#fde047"); }
-    else if (type === PU_GLOVE) { p.glove = true; this.addFloat(p.x, p.y - 16, "🥊 拋投拳套!", "#c084fc"); }
-    else if (type === PU_REMOTE) { p.remote = true; this.addFloat(p.x, p.y - 16, "📡 遙控引爆!", "#f87171"); }
+    else if (type === PU_KICK) {
+      p.kick = true; this.addFloat(p.x, p.y - 16, "👢 踢炸彈!", "#fde047");
+      if (p.id === 0) UI.toast("👢 獲得踢炸彈：走撞炸彈即可踢飛，按 X / 特技 可中途急停", 3200);
+    }
+    else if (type === PU_GLOVE) {
+      p.glove = true; this.addFloat(p.x, p.y - 16, "🥊 拋投拳套!", "#c084fc");
+      if (p.id === 0) UI.toast("🥊 獲得拋投拳套：面對或站在炸彈上按 X / 特技 可拋越障礙！", 3200);
+    }
+    else if (type === PU_REMOTE) {
+      p.remote = true; this.addFloat(p.x, p.y - 16, "📡 遙控引爆!", "#f87171");
+      if (p.id === 0) UI.toast("📡 獲得遙控炸彈：按 X / E / 特技 可隨時手動引爆！", 3200);
+    }
     else if (type === PU_PASS) { p.pass = true; this.addFloat(p.x, p.y - 16, "👻 穿透軟牆!", "#34d399"); }
     else if (type === PU_FULLFIRE) { p.fire = 8; this.addFloat(p.x, p.y - 16, "☀ 黃金滿火!", "#fde047"); }
     else if (type === PU_EGG) {
       p.hasTirra = true;
-      this.addFloat(p.x, p.y - 16, "🦖 騎乘提拉恐龍!", "#4ade80");
-      this.spawnBurst(p.x, p.y, "#38bdf8", 12);
+      p.dashCd = 0;
+      p.invuln = Math.max(p.invuln, 0.8);
+      this.addFloat(p.x, p.y - 24, "🦖 孵化騎乘提拉恐龍!", "#4ade80");
+      this.spawnBurst(p.x, p.y, "#38bdf8", 16);
+      this.spawnBurst(p.x, p.y, "#fef08a", 10);
+      if (p.id === 0) {
+        UI.toast("🦖 已自動騎乘提拉！按 X / E / 🦖衝刺 爆發衝刺，並可抵擋 1 次傷害！", 4000);
+      }
     }
     if (this.mode === "STORY" && p.id === 0) this.score += 100;
   },
@@ -1574,7 +1666,11 @@ const Game = {
     // Update Players
     for (const p of this.players) {
       if (p.invuln > 0) p.invuln = Math.max(0, p.invuln - dt);
-      if (p.dashT > 0) p.dashT = Math.max(0, p.dashT - dt);
+      if (p.dashT > 0) {
+        p.dashT = Math.max(0, p.dashT - dt);
+        if (Math.random() < 0.6) this.particles.push({ x: p.x, y: p.y + 8, vx: (Math.random()-0.5)*30, vy: (Math.random()-0.5)*30, color: "#7dd3fc", sz: 4, t: 0.25, maxT: 0.25 });
+      }
+      if (p.dashCd > 0) p.dashCd = Math.max(0, p.dashCd - dt);
       if (p.warpCd > 0) p.warpCd = Math.max(0, p.warpCd - dt);
       if (p.skull) {
         p.skullT -= dt;
@@ -1630,6 +1726,13 @@ const Game = {
       else if (mx > 0) p.dir = "r";
       else if (my < 0) p.dir = "u";
       else if (my > 0) p.dir = "d";
+      // Tirra Turbo Dash automatically propels forward in facing direction even on a quick tap!
+      if (p.dashT > 0 && mx === 0 && my === 0) {
+        if (p.dir === "l") mx = -1;
+        else if (p.dir === "r") mx = 1;
+        else if (p.dir === "u") my = -1;
+        else my = 1;
+      }
 
       // Conveyor belt push!
       const curC = Math.floor(p.x / TILE), curR = Math.floor(p.y / TILE);
@@ -2309,7 +2412,8 @@ const Game = {
     const sortedP = this.players.slice().sort((a, b) => a.y - b.y);
     for (const p of sortedP) {
       if (!p.alive && !p.dying && !p.revenge) continue;
-      if (p.invuln > 0 && !p.dying && Math.floor(this.tick * 18) % 2 === 0) continue;
+      ctx.save();
+      if (p.invuln > 0 && !p.dying && Math.floor(this.tick * 18) % 2 === 0) ctx.globalAlpha = 0.48;
 
       // Ground shadow
       ctx.fillStyle = "rgba(0,0,0,0.36)";
@@ -2322,12 +2426,9 @@ const Game = {
         ctx.strokeStyle = "#fef08a"; ctx.lineWidth = 2; ctx.stroke();
       }
 
-      // If riding Blue Tirra Dinosaur -> draw cute blue Tirra body underneath!
+      // If riding Blue Tirra Dinosaur -> draw unmistakable, adorable animated Saturn Blue Tirra!
       if (p.hasTirra && !p.dying && !p.revenge) {
-        ctx.fillStyle = "#38bdf8";
-        ctx.beginPath(); ctx.ellipse(p.x, p.y + 5, 16, 11, 0, 0, Math.PI * 2); ctx.fill();
-        ctx.strokeStyle = "#0369a1"; ctx.lineWidth = 2; ctx.stroke();
-        ctx.fillStyle = "#fef08a"; ctx.fillRect(p.x - 6, p.y + 1, 12, 5);
+        this.renderTirraMount(ctx, p);
       }
 
       // Choose exact frame column (0..13) in bombers_8color.png (16x32 cells!)
@@ -2342,8 +2443,8 @@ const Game = {
       const row = p.colorIdx % 8;
       if (IMGS.bombers_8color) {
         const dw = 34, dh = 68;
-        const yOff = p.hasTirra ? -10 : 0;
-        ctx.drawImage(IMGS.bombers_8color, col * 16, row * 32, 16, 32, p.x - dw/2, p.y - dh + 18 + yOff, dw, dh);
+        const tirraBob = p.hasTirra ? (-15 + Math.sin(p.anim * 1.5) * 1.8) : 0;
+        ctx.drawImage(IMGS.bombers_8color, col * 16, row * 32, 16, 32, p.x - dw/2, p.y - dh + 18 + tirraBob, dw, dh);
       }
 
       // Tiny overhead P1/P2/Skull indicator
@@ -2352,8 +2453,9 @@ const Game = {
         ctx.fillText("💀", p.x, p.y - 36);
       } else if (p.isHuman && this.mode !== "STORY") {
         ctx.fillStyle = "#fde047"; ctx.font = "900 10px sans-serif"; ctx.textAlign = "center";
-        ctx.fillText(p.ctrlSlot === 1 ? "▼ 1P" : "▼ 2P", p.x, p.y - 36);
+        ctx.fillText(p.ctrlSlot === 1 ? "▼ 1P" : "▼ 2P", p.x, p.y - (p.hasTirra ? 50 : 36));
       }
+      ctx.restore();
     }
 
     // 10. Particles & Floating Texts
@@ -2366,10 +2468,11 @@ const Game = {
     for (const ft of this.floatingTexts) {
       ctx.globalAlpha = Math.min(1, ft.t * 1.4);
       ctx.font = "900 13px 'Microsoft JhengHei', sans-serif"; ctx.textAlign = "center";
+      const fx = Math.max(92, Math.min(CW - 92, ft.x));
       ctx.strokeStyle = "#000"; ctx.lineWidth = 3;
-      ctx.strokeText(ft.text, ft.x, ft.y);
+      ctx.strokeText(ft.text, fx, ft.y);
       ctx.fillStyle = ft.color;
-      ctx.fillText(ft.text, ft.x, ft.y);
+      ctx.fillText(ft.text, fx, ft.y);
     }
     ctx.globalAlpha = 1;
 
@@ -2395,6 +2498,67 @@ const Game = {
       ctx.fillText(this.bannerText, CW / 2, CH / 2 + 7, CW - 110);
     }
 
+    ctx.restore();
+  },
+
+  renderTirraMount(ctx, p) {
+    ctx.save();
+    ctx.translate(p.x, p.y + 2);
+    const step = p.moving ? Math.sin(p.anim * 1.6) * 3 : 0;
+    const facingLeft = (p.dir === "l");
+    const facingRight = (p.dir === "r");
+    const flip = facingLeft ? -1 : 1;
+
+    // Turbo dash aura when dashing!
+    if (p.dashT > 0) {
+      ctx.strokeStyle = "#7dd3fc"; ctx.lineWidth = 3;
+      ctx.beginPath(); ctx.ellipse(0, 4, 24, 15, 0, 0, Math.PI * 2); ctx.stroke();
+    }
+
+    // Animated stomping dino feet
+    ctx.fillStyle = "#0284c7"; ctx.strokeStyle = "#0f172a"; ctx.lineWidth = 2;
+    ctx.beginPath(); ctx.ellipse(-9, 12 + step, 6, 4, 0, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+    ctx.beginPath(); ctx.ellipse(9, 12 - step, 6, 4, 0, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+
+    // Cute dino tail
+    ctx.fillStyle = "#38bdf8";
+    if (facingLeft || facingRight) {
+      ctx.beginPath();
+      ctx.moveTo(-12 * flip, 2);
+      ctx.lineTo(-24 * flip, -4 + step * 0.5);
+      ctx.lineTo(-16 * flip, 10);
+      ctx.closePath(); ctx.fill(); ctx.stroke();
+    } else if (p.dir === "u") {
+      ctx.beginPath(); ctx.moveTo(-5, 8); ctx.lineTo(0, 18); ctx.lineTo(5, 8); ctx.closePath(); ctx.fill(); ctx.stroke();
+    }
+
+    // Plump Saturn Blue Tirra Body + Cream Belly!
+    ctx.fillStyle = "#38bdf8";
+    ctx.beginPath(); ctx.ellipse(0, 3, 18, 13, 0, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+    ctx.fillStyle = "#fef9c3";
+    ctx.beginPath(); ctx.ellipse(facingLeft || facingRight ? 4 * flip : 0, 6, 10, 7, 0, 0, Math.PI * 2); ctx.fill();
+
+    // Cute Tirra Snout, Nose Horn & Expressive Eyes!
+    if (facingLeft || facingRight) {
+      ctx.fillStyle = "#38bdf8";
+      ctx.beginPath(); ctx.ellipse(15 * flip, -3, 11, 9, 0, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+      // White rhino-style cute Saturn Tirra horn on nose!
+      ctx.fillStyle = "#fef08a";
+      ctx.beginPath(); ctx.moveTo(21 * flip, -7); ctx.lineTo(27 * flip, -14); ctx.lineTo(17 * flip, -11); ctx.closePath(); ctx.fill(); ctx.stroke();
+      // Eye
+      ctx.fillStyle = "#0f172a";
+      ctx.beginPath(); ctx.arc(15 * flip, -6, 2.3, 0, Math.PI * 2); ctx.fill();
+      ctx.fillStyle = "#fff";
+      ctx.beginPath(); ctx.arc(15.6 * flip, -6.8, 0.9, 0, Math.PI * 2); ctx.fill();
+    } else if (p.dir === "d") {
+      // Front-facing cute Tirra head peeking forward below rider!
+      ctx.fillStyle = "#38bdf8";
+      ctx.beginPath(); ctx.ellipse(0, 9, 13, 8, 0, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+      ctx.fillStyle = "#fef08a";
+      ctx.beginPath(); ctx.moveTo(-3, 5); ctx.lineTo(0, -1); ctx.lineTo(3, 5); ctx.closePath(); ctx.fill(); ctx.stroke();
+      ctx.fillStyle = "#0f172a";
+      ctx.beginPath(); ctx.arc(-6, 7, 2.1, 0, Math.PI * 2); ctx.arc(6, 7, 2.1, 0, Math.PI * 2); ctx.fill();
+    }
     ctx.restore();
   },
 
@@ -3021,21 +3185,42 @@ const UI = {
 
   renderHud() {
     const hud = document.getElementById("hud-bar");
+    const specBtn = document.getElementById("btn-t-spec");
     if (Game.screen !== "PLAYING") {
-      hud.innerHTML = `<span>🏆 最高分: <b>${saveData.highScore.toLocaleString()}</b></span><span>⚔ 大亂鬥勝場: <b>${saveData.battleWins}</b></span><span>🎮 支援 鍵盤 / 手機觸控 / USB手把</span>`;
+      hud.innerHTML = `<span>🏆 最高分: <b>${saveData.highScore.toLocaleString()}</b></span><span>⚔ 大亂鬥勝場: <b>${saveData.battleWins}</b></span><span>🎮 鍵盤 / 手機觸控 / 手把｜按「📖 玩法」查看坐騎與道具</span>`;
       return;
     }
     const mm = Math.floor(Game.timer / 60), ss = Math.floor(Game.timer % 60);
     const tStr = `${mm}:${String(ss).padStart(2, "0")}`;
     const p1 = Game.players[0];
+
+    // Dynamic contextual label for mobile Special button & live skill prompt!
+    let specHint = "";
+    if (p1 && p1.alive) {
+      if (p1.hasTirra) {
+        const cdStr = p1.dashCd > 0 ? `冷卻 ${p1.dashCd.toFixed(1)}s` : `按 X/E/⚡ 衝刺`;
+        specHint = `<span class="hud-pill tirra">🦖 提拉騎乘中(${cdStr}｜可擋1傷)</span>`;
+        if (specBtn) specBtn.innerHTML = `🦖<span>${p1.dashCd > 0 ? "冷卻" : "衝刺"}</span>`;
+      } else if (p1.remote) {
+        specHint = `<span class="hud-pill">📡 按 X/⚡ 引爆</span>`;
+        if (specBtn) specBtn.innerHTML = `📡<span>引爆</span>`;
+      } else if (p1.glove) {
+        specHint = `<span class="hud-pill">🥊 按 X/⚡ 拋彈</span>`;
+        if (specBtn) specBtn.innerHTML = `🥊<span>拋彈</span>`;
+      } else {
+        if (specBtn) specBtn.innerHTML = `⚡<span>特技</span>`;
+      }
+    }
+
     if (Game.mode === "STORY" && p1) {
       const W = WORLDS[Game.worldIdx], S = W.stages[Game.stageIdx];
-      const remEn = Game.boss ? (Game.boss.alive ? `👑 BOSS HP ${Game.boss.hp}/${Game.boss.maxHp}` : "BOSS擊破!") : `👾 剩餘敵人 ${Game.enemies.filter(e=>e.alive).length}`;
-      const skills = [p1.hasTirra?"🦖":"", p1.kick?"👢":"", p1.glove?"🥊":"", p1.remote?"📡":"", p1.pass?"👻":""].filter(Boolean).join("");
+      const remEn = Game.boss ? (Game.boss.alive ? `👑 BOSS HP ${Game.boss.hp}/${Game.boss.maxHp}` : "BOSS擊破!") : `👾 敵人 ${Game.enemies.filter(e=>e.alive).length}`;
+      const skills = [p1.kick?"👢":"", p1.glove?"🥊":"", p1.remote?"📡":"", p1.pass?"👻":""].filter(Boolean).join("");
       hud.innerHTML = `
         <span class="hud-pill gold">${S.title}</span>
         <span class="hud-pill">❤ ${p1.hp}</span>
         <span class="hud-pill">💣${p1.bombsMax} 🔥${p1.fire} 👟${p1.speed}${skills ? " " + skills : ""}</span>
+        ${specHint}
         <span class="hud-pill">${remEn}</span>
         <span class="hud-pill ${Game.timer < 30 ? "danger" : ""}">⏱ ${tStr}</span>
         <span class="hud-pill">分數 ${Game.score}</span>`;
@@ -3045,6 +3230,7 @@ const UI = {
       hud.innerHTML = `
         <span class="hud-pill gold">${BATTLE_MAPS[Game.battleMapIdx].name}</span>
         <span class="hud-pill">存活 ${aliveCnt}/${Game.players.length}${revCnt ? ` (復仇車 ${revCnt})` : ""}</span>
+        ${specHint}
         <span class="hud-pill ${Game.hurryUp ? "danger" : ""}">⏱ ${tStr}${Game.hurryUp ? " HURRY!" : ""}</span>
         <span class="hud-pill">${Game.players.slice(0, 4).map(p => `${BOMBER_COLORS[p.colorIdx].name.slice(0,1)}:${Game.battleScores[p.id]||0}`).join(" ")}</span>`;
     }
@@ -3127,6 +3313,7 @@ const UI = {
     document.getElementById("btn-online-tb").addEventListener("click", () => { Sound.unlock(); this.openModal("modal-online"); });
     document.getElementById("btn-chat").addEventListener("click", () => { Sound.unlock(); Chat.toggle(); });
     document.getElementById("btn-chat-close").addEventListener("click", () => Chat.toggle(false));
+    document.getElementById("btn-guide").addEventListener("click", () => this.openModal("modal-guide"));
     document.getElementById("btn-settings").addEventListener("click", () => { this.renderKeybindTable(); this.openModal("modal-settings"); });
 
     const btnMute = document.getElementById("btn-mute");
@@ -3221,6 +3408,8 @@ window.__SATURN_BOMB_TEST__ = {
   startStory: (w, s) => Game.startStoryStage(w, s, false),
   startBattle: (n, mapIdx) => { Game.battlePlayers = n; Game.battleMapIdx = mapIdx; Game.mode = "BATTLE"; Game.startBattleRound(true); },
   placeBombP1: () => Game.players[0] && Game.tryPlaceBomb(Game.players[0]),
+  giveTirraP1: () => { if (Game.players[0]) { Game.applyPowerup(Game.players[0], PU_EGG); Game.render(ctx); UI.renderHud(); } },
+  triggerSpecialP1: () => { if (Game.players[0]) { Game.trySpecialAction(Game.players[0]); Game.render(ctx); UI.renderHud(); } },
   damageBoss: (n) => Game.damageBoss(n),
   triggerHurryUp: () => { Game.timer = 44; Game.update(0.1); },
   simulateIncomingChat: (from, text) => Chat.push(from, text, false),
