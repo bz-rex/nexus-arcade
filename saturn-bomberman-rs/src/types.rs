@@ -27,6 +27,7 @@ pub const T_CONV_L: u8 = 7;
 pub const T_CONV_R: u8 = 8;
 pub const T_ICE: u8 = 9;
 pub const T_PRESS: u8 = 10;
+pub const T_CORE: u8 = 11; // Stationary destructible +500pt Saturn Core Mechanism Pod (Saracen)!
 
 // Powerup Types (matches saturn_powerups_16.png 0..9!)
 pub const PU_FIRE: u8 = 0;
@@ -398,6 +399,8 @@ pub struct WorldState {
     pub exit_r: u8,
     pub exit_revealed: u8,
     pub has_exit: u8,
+    pub cores_left: u8,
+    pub cores_total: u8,
 
     pub timer: f32,
     pub tick: f32,
@@ -439,7 +442,7 @@ impl WorldState {
             min_c: 0, max_c: 0, min_r: 0, max_r: 0,
             mode: 0, screen: 0, world_idx: 0, stage_idx: 0,
             hurry_up: 0, revenge_enabled: 0, rich_eggs: 0,
-            exit_c: 0, exit_r: 0, exit_revealed: 0, has_exit: 0,
+            exit_c: 0, exit_r: 0, exit_revealed: 0, has_exit: 0, cores_left: 0, cores_total: 0,
             timer: 0.0, tick: 0.0, shake_t: 0.0, shake_mag: 0.0,
             spiral_timer: 0.0, spiral_idx: 0, spiral_len: 0,
             score: 0, player_count: 0, warp_count: 0, winner_id: 0, battle_rounds_win: 0,
@@ -487,7 +490,7 @@ impl WorldState {
 
     pub fn is_solid_for(&self, c: i32, r: i32, pass_soft: bool, ignore_pid: i32) -> bool {
         let t = self.cell(c, r);
-        if t == T_HARD || t == T_PRESS { return true; }
+        if t == T_HARD || t == T_PRESS || t == T_CORE { return true; }
         if (t == T_SOFT || t == T_KEG) && !pass_soft { return true; }
         for b in &self.bombs {
             if b.active == 0 || b.thrown != 0 { continue; }

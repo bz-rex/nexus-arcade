@@ -88,6 +88,14 @@ pub extern "C" fn sb_start_story(
     if keep_stats == 0 { e.ws.score = 0; }
     e.reset_entities();
 
+    // Count pre-placed stationary Saturn Core Mechanism Pods (T_CORE)!
+    let mut core_cnt = 0u8;
+    for i in 0..(e.ws.cols as usize * e.ws.rows as usize) {
+        if e.ws.grid[i] == T_CORE { core_cnt = core_cnt.saturating_add(1); }
+    }
+    e.ws.cores_total = core_cnt;
+    e.ws.cores_left = core_cnt;
+
     // Populate soft blocks avoiding spawn L-zone, no_soft FG overhangs & Boss center!
     let mut soft_c = [0u8; MAX_GRID];
     let mut soft_r = [0u8; MAX_GRID];

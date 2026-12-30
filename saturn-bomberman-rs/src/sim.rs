@@ -501,6 +501,33 @@ impl Engine {
                 let cell = self.ws.cell(nc, nr);
                 if cell == T_HARD || cell == T_PRESS { break; }
 
+                if cell == T_CORE {
+                    // Authentic 1997 Saturn Bomberman Core Mechanism Pod (+500 pts, unlocks Exit Portal when all cleared!)
+                    self.ws.set_cell(nc as usize, nr as usize, T_FLOOR);
+                    self.add_flame(nc as u8, nr as u8, d_name, true, false, bomb.owner_id);
+                    let fx = ((nc as f32 + 0.5) * tile) as i32;
+                    let fy = ((nr as f32 + 0.5) * tile) as i32;
+                    self.ws.score += 500;
+                    self.emit(EV_SFX, SFX_BOSSHIT, 0, 0, 0);
+                    self.emit(EV_BURST, fx, fy, 2, 16);
+                    self.emit(EV_FLOAT, fx, fy - 14, FLT_SCORE, 500);
+                    self.maybe_drop_item(nc as u8, nr as u8);
+                    if self.ws.cores_left > 0 {
+                        self.ws.cores_left -= 1;
+                        if self.ws.cores_left == 0 && self.ws.has_exit != 0 {
+                            self.ws.exit_revealed = 1;
+                            let ec = self.ws.exit_c as usize;
+                            let er = self.ws.exit_r as usize;
+                            let ecell = self.ws.cell(ec as i32, er as i32);
+                            if ecell == T_SOFT || ecell == T_KEG {
+                                self.ws.set_cell(ec, er, T_FLOOR);
+                            }
+                            self.emit(EV_BANNER, 5, 0, 0, 0); // All Core Pods destroyed -> Exit Portal unlocked!
+                        }
+                    }
+                    break;
+                }
+
                 if cell == T_SOFT || cell == T_KEG {
                     self.ws.set_cell(nc as usize, nr as usize, T_FLOOR);
                     self.add_soft_break(nc as u8, nr as u8);
@@ -1236,9 +1263,14 @@ impl Engine {
             }
 
             // Story Exit Portal Win Check!
+            // Authentic Saturn Bomberman: when stage has Core Mechanism Pods, destroying all Core Pods unlocks Exit!
             if self.ws.mode == MODE_STORY && self.ws.has_exit != 0 && self.ws.exit_revealed != 0 {
-                let any_enemy = self.ws.enemies.iter().any(|e| e.active != 0);
-                if !any_enemy && nc == self.ws.exit_c as i32 && nr == self.ws.exit_r as i32 {
+                let exit_open = if self.ws.cores_total > 0 {
+                    self.ws.cores_left == 0
+                } else {
+                    !self.ws.enemies.iter().any(|e| e.active != 0)
+                };
+                if exit_open && nc == self.ws.exit_c as i32 && nr == self.ws.exit_r as i32 {
                     self.complete_story_stage();
                     self.sync_render_views();
                     return;
@@ -1304,7 +1336,7 @@ impl Engine {
                 let ac = ((nx + sx * 15.0) / tile).floor() as i32;
                 let ar = ((ny + sy * 15.0) / tile).floor() as i32;
                 let hc = self.ws.cell(ac, ar);
-                let mut stop = hc == T_HARD || hc == T_SOFT || hc == T_KEG || hc == T_PRESS;
+                let mut stop = hc == T_HARD || hc == T_SOFT || hc == T_KEG || hc == T_PRESS || hc == T_CORE;
                 if !stop {
                     for oi in 0..MAX_BOMBS {
                         if oi != bi && self.ws.bombs[oi].active != 0 && self.ws.bombs[oi].thrown == 0 && self.ws.bombs[oi].c as i32 == ac && self.ws.bombs[oi].r as i32 == ar {
@@ -1448,6 +1480,8 @@ impl Engine {
         self.meta_buf[16] = ws.player_count as i32;
         self.meta_buf[17] = ws.winner_id as i32;
         self.meta_buf[18] = (ws.tick * 1000.0) as i32;
+        self.meta_buf[19] = ws.cores_left as i32;
+        self.meta_buf[20] = ws.cores_total as i32;
 
         // Players (stride = 16 i32s)
         for i in 0..ws.player_count as usize {
