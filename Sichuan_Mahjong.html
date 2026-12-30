@@ -2245,6 +2245,11 @@ body.hide-idx-tag .tile-idx-tag { display: none; }
 #toast.show { opacity: 1; transform: translateX(-50%) translateY(0); }
 
 </style>
+
+<style id="nexus-ai-footer-style">
+#nexus-ai-footer{position:fixed;left:50%;bottom:calc(2px + env(safe-area-inset-bottom,0px));transform:translateX(-50%);z-index:9999;pointer-events:none;max-width:calc(100vw - 12px);padding:2px 10px;border-radius:999px;background:rgba(6,10,20,0.56);border:1px solid rgba(148,163,184,0.22);color:rgba(226,232,240,0.78);font-family:"Segoe UI","Microsoft JhengHei","PingFang TC",system-ui,sans-serif;font-size:10px;line-height:1.35;letter-spacing:0.2px;text-align:center;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;backdrop-filter:blur(4px);-webkit-backdrop-filter:blur(4px);user-select:none;-webkit-user-select:none;}
+@media (max-width:520px){#nexus-ai-footer{font-size:9px;padding:1px 7px;}}
+</style>
 </head>
 <body data-theme="bamboo_tea">
 <!-- ===== WELCOME SCREEN (Q-VERSION ANIME HERO) ===== -->
@@ -7801,5 +7806,7 @@ window.MahjongLeaderboard = (() => {
 })();
 
 </script>
+
+<footer id="nexus-ai-footer" aria-label="版權與非商用聲明">© 2026 NEXUS ARCADE｜個人 AI 練習作品 · All Rights Reserved · 禁止散布及營利商用</footer>
 </body>
 </html>

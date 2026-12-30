@@ -1,0 +1,29 @@
+Copyright (c) 2026 bz-rex
+All Rights Reserved.
+
+PROPRIETARY NOTICE — PERSONAL AI PRACTICE WORKS ONLY
+(NOT AN OPEN-SOURCE LICENSE)
+
+All source code, single-file HTML applications, game logic, UI layouts, and
+associated assets created in this repository ("NEXUS ARCADE") are personal
+AI-assisted programming practice and experimental study works.
+
+NO LICENSE IS GRANTED. Except as explicitly permitted by the GitHub Terms of
+Service for viewing a public repository on GitHub, you may NOT:
+
+  1. Redistribute, mirror, re-host, republish, package, or share any files or
+     source code from this repository in any form (No Redistribution).
+  2. Use any portion of this repository for any direct or indirect commercial
+     or profit-making purpose, including commercial websites, advertising
+     monetization, paid products, or paid training materials (No Commercial Use).
+  3. Distribute modified or derivative versions without prior written consent
+     from the copyright holder (No Unauthorized Derivatives).
+
+THIRD-PARTY INTELLECTUAL PROPERTY DISCLAIMER:
+Any retro emulation front-end experiments included in this repository are solely
+for personal technical study of WebAssembly, mobile touch UX, and WebRTC
+streaming. All original classic game trademarks, characters, audio, artwork,
+and copyrights belong exclusively to their respective rights holders. Open-source
+runtimes (such as EmulatorJS / libretro cores) remain subject to their respective
+original licenses. If any rights holder has concerns, please contact the author
+for immediate removal.

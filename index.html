@@ -1315,6 +1315,91 @@
         max-width: none;
       }
     }
+
+    /* ==========================================================================
+       頁尾版權與個人 AI 練習聲明
+       ========================================================================== */
+    .site-footer {
+      position: relative;
+      z-index: 2;
+      border-top: 1px solid rgba(148, 163, 184, 0.16);
+      background: linear-gradient(180deg, rgba(8, 13, 28, 0.72) 0%, rgba(5, 8, 18, 0.94) 100%);
+      backdrop-filter: blur(12px);
+      -webkit-backdrop-filter: blur(12px);
+      padding: 26px 24px calc(28px + env(safe-area-inset-bottom, 0px));
+      color: var(--text-secondary, #94a3b8);
+    }
+    .site-footer-inner {
+      max-width: 1360px;
+      margin: 0 auto;
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 14px 24px;
+    }
+    .footer-legal-main {
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+      max-width: 820px;
+    }
+    .footer-legal-title {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      flex-wrap: wrap;
+      font-size: 0.9rem;
+      font-weight: 800;
+      color: #f1f5f9;
+      letter-spacing: 0.02em;
+    }
+    .footer-legal-badge {
+      display: inline-flex;
+      align-items: center;
+      padding: 2px 9px;
+      border-radius: 999px;
+      font-size: 0.72rem;
+      font-weight: 800;
+      letter-spacing: 0.04em;
+      color: #fde68a;
+      background: rgba(251, 191, 36, 0.14);
+      border: 1px solid rgba(251, 191, 36, 0.42);
+    }
+    .footer-legal-desc {
+      margin: 0;
+      font-size: 0.8rem;
+      line-height: 1.6;
+      color: #94a3b8;
+    }
+    .footer-legal-meta {
+      display: flex;
+      flex-direction: column;
+      align-items: flex-end;
+      gap: 6px;
+      font-size: 0.78rem;
+      color: #94a3b8;
+    }
+    .footer-legal-links {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      flex-wrap: wrap;
+    }
+    .footer-legal-links a {
+      color: #67e8f9;
+      text-decoration: none;
+      font-weight: 700;
+      transition: color 160ms ease;
+    }
+    .footer-legal-links a:hover {
+      color: #fde68a;
+      text-decoration: underline;
+    }
+    @media (max-width: 720px) {
+      .site-footer { padding: 20px 16px calc(22px + env(safe-area-inset-bottom, 0px)); }
+      .footer-legal-meta { align-items: flex-start; }
+    }
   </style>
 </head>
 <body>
@@ -1443,6 +1528,29 @@
     <!-- 遊戲列表動態渲染區 -->
     <div id="gameContainer" class="game-sections" aria-live="polite"></div>
   </main>
+
+  <!-- 個人 AI 練習作品與版權聲明頁尾 -->
+  <footer class="site-footer" id="nexusLegalFooter" aria-label="版權與非商用聲明">
+    <div class="site-footer-inner">
+      <div class="footer-legal-main">
+        <div class="footer-legal-title">
+          <span>NEXUS ARCADE · 個人 AI 練習作品集</span>
+          <span class="footer-legal-badge">All Rights Reserved · 禁止散布及營利商用</span>
+        </div>
+        <p class="footer-legal-desc">
+          本大廳收錄之所有程式與遊戲皆為作者個人 AI 輔助開發學習與技術練習作品，僅供線上展示與交流參考。保留所有權利（非開源授權），嚴禁未經授權之任何形式重製、轉載散布、改作發布或營利商用；懷舊模擬實驗相關經典 IP 之著作權均歸原權利人所有。
+        </p>
+      </div>
+      <div class="footer-legal-meta">
+        <div>© 2026 bz-rex · All Rights Reserved</div>
+        <div class="footer-legal-links">
+          <a href="https://github.com/bz-rex/nexus-arcade#readme" target="_blank" rel="noopener noreferrer">README 專案聲明</a>
+          <span>·</span>
+          <a href="https://github.com/bz-rex/nexus-arcade/blob/main/LICENSE" target="_blank" rel="noopener noreferrer">LICENSE 授權條款</a>
+        </div>
+      </div>
+    </div>
+  </footer>
 
   <!-- 遊戲詳情 / 範例啟動彈窗 -->
   <div class="modal-backdrop" id="gameModal" role="dialog" aria-modal="true" aria-labelledby="modalTitle">

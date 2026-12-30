@@ -33,6 +33,11 @@ html{background:#02263b}#stage:fullscreen{width:100vw;height:100dvh;background:#
 @media(max-aspect-ratio:6/5) and (min-aspect-ratio:3/4){#shortcut{padding-bottom:1vh;gap:.65em}.mascots{display:none}#shortcut>.btn,#shortcut>.yellow{min-height:2.3em}}
 .musicBox{font-size:.94em}.musicBox label{margin:.48em 0}.musicBox input{flex:1;min-width:3em;accent-color:#027e94;cursor:pointer}.musicBox output{min-width:3em;text-align:right;font-variant-numeric:tabular-nums}.musicBox .chip{font-size:.92em}
 </style>
+<style id="nexus-ai-footer-style">
+#nexus-ai-footer{position:fixed;left:50%;bottom:calc(2px + env(safe-area-inset-bottom,0px));transform:translateX(-50%);z-index:9999;pointer-events:none;max-width:calc(100vw - 12px);padding:2px 10px;border-radius:999px;background:rgba(6,10,20,0.56);border:1px solid rgba(148,163,184,0.22);color:rgba(226,232,240,0.78);font-family:"Segoe UI","Microsoft JhengHei","PingFang TC",system-ui,sans-serif;font-size:10px;line-height:1.35;letter-spacing:0.2px;text-align:center;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;backdrop-filter:blur(4px);-webkit-backdrop-filter:blur(4px);user-select:none;-webkit-user-select:none;}
+@media (max-width:520px){#nexus-ai-footer{font-size:9px;padding:1px 7px;}}
+</style>
+
 <body>
 <main id="stage">
 <canvas id="sea" aria-label="水族箱，點水投食、點金幣收集、點墨潮清除"></canvas>
@@ -997,4 +1002,6 @@ async function init(){
  goHome();$('loading').hidden=true;if(notice)toast(notice);setInterval(()=>jukebox.update(),180);requestAnimationFrame(frame)
 }
 init().catch(err=>{$('loading').textContent='載入失敗，請使用瀏覽器重新開啟';console.error(err)})
-</script></body></html>
+</script>
+<footer id="nexus-ai-footer" aria-label="版權與非商用聲明">© 2026 NEXUS ARCADE｜個人 AI 練習作品 · All Rights Reserved · 禁止散布及營利商用</footer>
+</body></html>
