@@ -328,6 +328,50 @@ impl Engine {
         false
     }
 
+    /// Finds a guaranteed-open tile for a thrown bomb (Revenge Cart / Power Glove / Boss),
+    /// preferring authentic Saturn forward bounce along (dc, dr), then expanding rings.
+    /// NEVER lands inside T_HARD, T_PRESS, T_SOFT, T_KEG, or on top of an existing bomb!
+    fn find_open_bomb_landing(&self, start_c: i32, start_r: i32, dc: i32, dr: i32) -> Option<(i32, i32)> {
+        let min_c = self.ws.min_c as i32;
+        let max_c = self.ws.max_c as i32;
+        let min_r = self.ws.min_r as i32;
+        let max_r = self.ws.max_r as i32;
+        let sc = start_c.clamp(min_c, max_c);
+        let sr = start_r.clamp(min_r, max_r);
+        let is_open = |c: i32, r: i32| -> bool {
+            c >= min_c && c <= max_c && r >= min_r && r <= max_r && !self.ws.is_solid_for(c, r, false, -1)
+        };
+        if is_open(sc, sr) { return Some((sc, sr)); }
+        // 1. Authentic forward bounce along throw direction (dc, dr), then short back-step
+        if dc != 0 || dr != 0 {
+            for step in 1..16 {
+                let nc = sc + dc * step;
+                let nr = sr + dr * step;
+                if nc < min_c || nc > max_c || nr < min_r || nr > max_r { break; }
+                if is_open(nc, nr) { return Some((nc, nr)); }
+            }
+            for step in 1..6 {
+                let nc = sc - dc * step;
+                let nr = sr - dr * step;
+                if nc < min_c || nc > max_c || nr < min_r || nr > max_r { break; }
+                if is_open(nc, nr) { return Some((nc, nr)); }
+            }
+        }
+        // 2. Deterministic expanding ring search around (sc, sr)
+        for rad in 1i32..=10 {
+            for dy in -rad..=rad {
+                let rem = rad - dy.abs();
+                let c1 = sc - rem;
+                if is_open(c1, sr + dy) { return Some((c1, sr + dy)); }
+                if rem > 0 {
+                    let c2 = sc + rem;
+                    if is_open(c2, sr + dy) { return Some((c2, sr + dy)); }
+                }
+            }
+        }
+        None
+    }
+
     pub fn try_special_action(&mut self, pid: usize) {
         let p = self.ws.players[pid];
         if p.alive == 0 || p.dying != 0 || p.revenge != 0 { return; }
@@ -344,21 +388,25 @@ impl Engine {
             }
         }
 
-        // 2. Power Glove: lob bomb standing on or facing 3 tiles forward!
+        // 2. Power Glove: lob bomb standing on or facing 3 tiles forward (bounces past pillars!)
         if p.glove != 0 {
             let pc = (p.x / tile) as i32;
             let pr = (p.y / tile) as i32;
             let (dc, dr) = match p.dir { DIR_U => (0,-1), DIR_D => (0,1), DIR_L => (-1,0), _ => (1,0) };
-            for b in &mut self.ws.bombs {
+            for bi in 0..MAX_BOMBS {
+                let b = self.ws.bombs[bi];
                 if b.active != 0 && b.thrown == 0 && ((b.c as i32 == pc && b.r as i32 == pr) || (b.c as i32 == pc + dc && b.r as i32 == pr + dr)) {
-                    b.thrown = 1; b.kicking = 0; b.vx = 0.0; b.vy = 0.0;
-                    b.sx = b.x; b.sy = b.y;
-                    let tc = (b.c as i32 + dc * 3).clamp(1, self.ws.cols as i32 - 2);
-                    let tr = (b.r as i32 + dr * 3).clamp(1, self.ws.rows as i32 - 2);
-                    b.tx = (tc as f32 + 0.5) * tile;
-                    b.ty = (tr as f32 + 0.5) * tile;
-                    b.throw_t = 0.0;
-                    self.emit(EV_SFX, SFX_THROW, 0, 0, 0);
+                    let raw_c = b.c as i32 + dc * 3;
+                    let raw_r = b.r as i32 + dr * 3;
+                    if let Some((tc, tr)) = self.find_open_bomb_landing(raw_c, raw_r, dc, dr) {
+                        let mb = &mut self.ws.bombs[bi];
+                        mb.thrown = 1; mb.kicking = 0; mb.vx = 0.0; mb.vy = 0.0;
+                        mb.sx = mb.x; mb.sy = mb.y;
+                        mb.tx = (tc as f32 + 0.5) * tile;
+                        mb.ty = (tr as f32 + 0.5) * tile;
+                        mb.throw_t = 0.0;
+                        self.emit(EV_SFX, SFX_THROW, 0, 0, 0);
+                    }
                     return;
                 }
             }
@@ -707,21 +755,23 @@ impl Engine {
         let is_human = self.ws.players[pid].is_human != 0;
         let want_throw = if is_human { (human_inp & INP_BOMB) != 0 } else { self.ws.players[pid].rev_cd <= 0.0 && self.ws.rng.next_f32() < 0.06 };
         if want_throw && self.ws.players[pid].rev_cd <= 0.0 {
-            self.ws.players[pid].rev_cd = 2.6;
             let dist = 2 + self.ws.rng.range_usize(4) as i32;
-            let tc = (c.round() as i32 + tdc * dist).clamp(1, self.ws.cols as i32 - 2);
-            let tr = (r.round() as i32 + tdr * dist).clamp(1, self.ws.rows as i32 - 2);
-            let px = self.ws.players[pid].x; let py = self.ws.players[pid].y;
-            for b in &mut self.ws.bombs {
-                if b.active == 0 {
-                    b.active = 1; b.owner_id = pid as i8;
-                    b.c = tc as u8; b.r = tr as u8;
-                    b.x = px; b.y = py; b.sx = px; b.sy = py;
-                    b.tx = (tc as f32 + 0.5) * tile; b.ty = (tr as f32 + 0.5) * tile;
-                    b.vx = 0.0; b.vy = 0.0; b.range = 2; b.fuse = 2.1;
-                    b.remote = 0; b.kicking = 0; b.thrown = 1; b.throw_t = 0.0; b.pass_mask = 0; b.anim = 0.0;
-                    self.emit(EV_SFX, SFX_THROW, 0, 0, 0);
-                    break;
+            let raw_c = c.round() as i32 + tdc * dist;
+            let raw_r = r.round() as i32 + tdr * dist;
+            if let Some((tc, tr)) = self.find_open_bomb_landing(raw_c, raw_r, tdc, tdr) {
+                self.ws.players[pid].rev_cd = 2.6;
+                let px = self.ws.players[pid].x; let py = self.ws.players[pid].y;
+                for b in &mut self.ws.bombs {
+                    if b.active == 0 {
+                        b.active = 1; b.owner_id = pid as i8;
+                        b.c = tc as u8; b.r = tr as u8;
+                        b.x = px; b.y = py; b.sx = px; b.sy = py;
+                        b.tx = (tc as f32 + 0.5) * tile; b.ty = (tr as f32 + 0.5) * tile;
+                        b.vx = 0.0; b.vy = 0.0; b.range = 2; b.fuse = 2.1;
+                        b.remote = 0; b.kicking = 0; b.thrown = 1; b.throw_t = 0.0; b.pass_mask = 0; b.anim = 0.0;
+                        self.emit(EV_SFX, SFX_THROW, 0, 0, 0);
+                        break;
+                    }
                 }
             }
         }
@@ -1203,17 +1253,30 @@ impl Engine {
             if self.ws.bombs[bi].thrown != 0 {
                 self.ws.bombs[bi].throw_t += dt * 2.8;
                 if self.ws.bombs[bi].throw_t >= 1.0 {
-                    self.ws.bombs[bi].thrown = 0;
-                    let mut lc = (self.ws.bombs[bi].tx / tile).floor() as i32;
-                    let mut lr = (self.ws.bombs[bi].ty / tile).floor() as i32;
-                    if self.ws.is_solid_for(lc, lr, false, -1) {
-                        lc = (lc + if self.ws.rng.next_f32() < 0.5 { 1 } else { -1 }).clamp(1, self.ws.cols as i32 - 2);
-                        lr = lr.clamp(1, self.ws.rows as i32 - 2);
+                    let lc = (self.ws.bombs[bi].tx / tile).floor() as i32;
+                    let lr = (self.ws.bombs[bi].ty / tile).floor() as i32;
+                    let fdc = (self.ws.bombs[bi].tx - self.ws.bombs[bi].sx).signum() as i32;
+                    let fdr = (self.ws.bombs[bi].ty - self.ws.bombs[bi].sy).signum() as i32;
+                    if !self.ws.is_solid_for(lc, lr, false, -1) && lc >= self.ws.min_c as i32 && lc <= self.ws.max_c as i32 && lr >= self.ws.min_r as i32 && lr <= self.ws.max_r as i32 {
+                        self.ws.bombs[bi].thrown = 0;
+                        self.ws.bombs[bi].c = lc as u8;
+                        self.ws.bombs[bi].r = lr as u8;
+                        self.ws.bombs[bi].x = (lc as f32 + 0.5) * tile;
+                        self.ws.bombs[bi].y = (lr as f32 + 0.5) * tile;
+                    } else if let Some((nc, nr)) = self.find_open_bomb_landing(lc, lr, fdc, fdr) {
+                        // Mid-flight cell became occupied -> authentic Saturn bounce-hop onto nearest open tile!
+                        self.ws.bombs[bi].sx = self.ws.bombs[bi].tx;
+                        self.ws.bombs[bi].sy = self.ws.bombs[bi].ty;
+                        self.ws.bombs[bi].tx = (nc as f32 + 0.5) * tile;
+                        self.ws.bombs[bi].ty = (nr as f32 + 0.5) * tile;
+                        self.ws.bombs[bi].c = nc as u8;
+                        self.ws.bombs[bi].r = nr as u8;
+                        self.ws.bombs[bi].throw_t = 0.45;
+                        self.emit(EV_SFX, SFX_KICK, 0, 0, 0);
+                    } else {
+                        // Arena 100% solid (end of Sudden Death) -> cleanly fizzle instead of embedding in a pillar!
+                        self.ws.bombs[bi].active = 0;
                     }
-                    self.ws.bombs[bi].c = lc as u8;
-                    self.ws.bombs[bi].r = lr as u8;
-                    self.ws.bombs[bi].x = (lc as f32 + 0.5) * tile;
-                    self.ws.bombs[bi].y = (lr as f32 + 0.5) * tile;
                 } else {
                     let t = self.ws.bombs[bi].throw_t;
                     self.ws.bombs[bi].x = self.ws.bombs[bi].sx + (self.ws.bombs[bi].tx - self.ws.bombs[bi].sx) * t;

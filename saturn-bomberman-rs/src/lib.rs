@@ -266,6 +266,50 @@ pub extern "C" fn sb_set_timer(sec: f32) {
     eng().ws.timer = sec;
 }
 
+/// Set a player's bomber color skin (0..7) and optionally reassign AI colors to avoid clashes!
+#[no_mangle]
+pub extern "C" fn sb_set_player_color(pid: u32, color_idx: u32) {
+    let e = eng();
+    if (pid as usize) < e.ws.player_count as usize {
+        e.ws.players[pid as usize].color_idx = (color_idx % 8) as u8;
+        e.sync_render_views();
+    }
+}
+
+#[no_mangle]
+pub extern "C" fn sb_assign_ai_colors() {
+    let e = eng();
+    let cnt = e.ws.player_count as usize;
+    let mut used = [false; 8];
+    for i in 0..cnt {
+        if e.ws.players[i].is_human != 0 {
+            used[(e.ws.players[i].color_idx as usize) % 8] = true;
+        }
+    }
+    let mut next_c = 0usize;
+    for i in 0..cnt {
+        if e.ws.players[i].is_human == 0 {
+            while next_c < 8 && used[next_c] { next_c += 1; }
+            if next_c < 8 {
+                e.ws.players[i].color_idx = next_c as u8;
+                used[next_c] = true;
+                next_c += 1;
+            }
+        }
+    }
+    e.sync_render_views();
+}
+
+#[no_mangle]
+pub extern "C" fn sb_force_revenge(pid: u32) {
+    let e = eng();
+    if (pid as usize) < e.ws.player_count as usize {
+        let p = &mut e.ws.players[pid as usize];
+        p.alive = 0; p.dying = 0; p.revenge = 1; p.rev_cd = 0.0;
+        e.sync_render_views();
+    }
+}
+
 // ===== Zero-Allocation Rollback Snapshot Engine (WebRTC Netcode!) =====
 #[no_mangle]
 pub extern "C" fn sb_save_snapshot(slot: u32) {
