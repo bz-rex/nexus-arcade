@@ -468,13 +468,21 @@ html, body {
     <p id="net-status-txt" style="margin:0 0 10px; font-size:13px; color:#fde047; font-weight:700;">尚未連線 — 選擇「快速房號」或「離線區網手動 SDP」配對</p>
 
     <div style="background:rgba(15,23,42,0.75); border:1px solid #334155; border-radius:10px; padding:10px; margin-bottom:10px;">
-      <div style="font-weight:800; font-size:13px; color:#7dd3fc; margin-bottom:6px;">方式一：快速房間代碼（網際網路 P2P）</div>
+      <div style="font-weight:800; font-size:13px; color:#7dd3fc; margin-bottom:6px;">方式一：快速房間代碼＆邀請連結（網際網路 P2P）</div>
       <div style="display:flex; gap:6px; margin-bottom:6px;">
         <button id="btn-cloud-host" class="tb-btn tb-btn-online" type="button">建立房間</button>
-        <input id="online-room-code" type="text" readonly placeholder="房號將顯示於此" style="flex:1; background:#070b18; color:#fde047; border:1px solid #3b538a; border-radius:6px; padding:4px 8px; font-weight:900;">
+        <input id="online-room-code" type="text" readonly placeholder="房號將顯示於此" style="flex:1; min-width:0; background:#070b18; color:#fde047; border:1px solid #3b538a; border-radius:6px; padding:4px 8px; font-weight:900;">
+        <button id="btn-copy-code" class="tb-btn" type="button" disabled title="複製房號">📋 複製房號</button>
+      </div>
+      <div id="online-invite-row" style="display:none; background:rgba(14,116,144,0.22); border:1px solid #38bdf8; border-radius:8px; padding:7px 8px; margin-bottom:8px;">
+        <div style="font-size:11.5px; color:#bae6fd; font-weight:800; margin-bottom:5px;">🔗 好友一鍵直連邀請網址（傳給好友點開即自動加入本房間）</div>
+        <div style="display:flex; gap:6px; align-items:center;">
+          <input id="online-invite-url" type="text" readonly placeholder="建立房間後自動產生邀請網址" style="flex:1; min-width:0; background:#070b18; color:#7dd3fc; border:1px solid #0284c7; border-radius:6px; padding:5px 8px; font-size:11.5px; font-family:ui-monospace,monospace;">
+          <button id="btn-copy-invite" class="tb-btn tb-btn-online" type="button" style="white-space:nowrap;">🔗 複製邀請連結</button>
+        </div>
       </div>
       <div style="display:flex; gap:6px;">
-        <input id="online-join-code" type="text" placeholder="輸入好友房號 (例: SBOM-XXXX)" style="flex:1; background:#070b18; color:#fff; border:1px solid #3b538a; border-radius:6px; padding:4px 8px;">
+        <input id="online-join-code" type="text" placeholder="輸入好友房號或貼上邀請連結 (例: SBOM-XXXX)" style="flex:1; min-width:0; background:#070b18; color:#fff; border:1px solid #3b538a; border-radius:6px; padding:4px 8px;">
         <button id="btn-cloud-join" class="tb-btn" type="button">加入房間</button>
       </div>
     </div>
@@ -2668,18 +2676,107 @@ const Net = {
     });
   },
 
+  PUBLIC_GAME_URL: "https://bz-rex.github.io/nexus-arcade/Saturn_Bomberman_Offline.html",
+
+  parseRoomCode(raw) {
+    let s = String(raw || "").trim();
+    if (!s) return "";
+    try {
+      if (/^https?:\/\//i.test(s) || s.includes("room=")) {
+        const m = s.match(/[?#&]room=([^&#]+)/i);
+        if (m) s = decodeURIComponent(m[1]);
+      }
+    } catch (e) {}
+    return s.trim().toUpperCase().replace(/[^A-Z0-9-]/g, "").slice(0, 24);
+  },
+
+  buildInviteUrl(code) {
+    const clean = this.parseRoomCode(code);
+    if (!clean) return "";
+    try {
+      if (location.protocol === "http:" || location.protocol === "https:") {
+        const u = new URL(location.href);
+        u.search = "";
+        u.hash = "";
+        u.searchParams.set("room", clean);
+        return u.toString();
+      }
+    } catch (e) {}
+    return `${this.PUBLIC_GAME_URL}?room=${encodeURIComponent(clean)}`;
+  },
+
+  copyText(text, okMsg) {
+    const val = String(text || "").trim();
+    if (!val) return;
+    const fallback = () => {
+      try {
+        const ta = document.createElement("textarea");
+        ta.value = val;
+        ta.style.position = "fixed";
+        ta.style.left = "-9999px";
+        document.body.appendChild(ta);
+        ta.select();
+        document.execCommand("copy");
+        document.body.removeChild(ta);
+        UI.toast(okMsg || "📋 已複製！", 2400);
+      } catch (e) {
+        UI.toast("請手動選取複製", 2000);
+      }
+    };
+    if (navigator.clipboard && navigator.clipboard.writeText) {
+      navigator.clipboard.writeText(val).then(() => UI.toast(okMsg || "📋 已複製！", 2400)).catch(fallback);
+    } else {
+      fallback();
+    }
+  },
+
+  updateInviteUI(code) {
+    const clean = this.parseRoomCode(code);
+    const row = document.getElementById("online-invite-row");
+    const urlInp = document.getElementById("online-invite-url");
+    const codeInp = document.getElementById("online-room-code");
+    const btnCopyCode = document.getElementById("btn-copy-code");
+    if (codeInp) codeInp.value = clean;
+    if (btnCopyCode) btnCopyCode.disabled = !clean;
+    if (urlInp) urlInp.value = clean ? this.buildInviteUrl(clean) : "";
+    if (row) row.style.display = clean ? "block" : "none";
+  },
+
+  checkInviteUrl() {
+    try {
+      const sp = new URLSearchParams(location.search || "");
+      let raw = sp.get("room") || "";
+      if (!raw && location.hash) {
+        const hm = location.hash.match(/room=([^&]+)/i);
+        if (hm) raw = decodeURIComponent(hm[1]);
+      }
+      const code = this.parseRoomCode(raw);
+      if (code && code.length >= 4) {
+        const inp = document.getElementById("online-join-code");
+        if (inp) inp.value = code;
+        UI.openModal("modal-online");
+        UI.toast(`🔗 偵測到好友邀請房號 ${code}，正在一鍵自動連線...`, 3200);
+        this.joinRoomCloud(true);
+        return code;
+      }
+    } catch (e) {}
+    return "";
+  },
+
   async createRoomCloud() {
     this.disconnect();
     this.role = "HOST";
     this.roomCode = "SBOM-" + Math.random().toString(36).slice(2, 6).toUpperCase();
-    document.getElementById("online-room-code").value = this.roomCode;
+    this.updateInviteUI(this.roomCode);
     this.setStatus("⏳ 正在建立 WebRTC 房間...");
     try {
       const PeerCtor = await this.ensurePeerJS();
       this.peer = new PeerCtor(this.roomCode, { config: { iceServers: this.iceServers } });
       this.peer.on("open", (id) => {
-        this.setStatus(`✅ 房間已建立：${id}（等待好友加入...）`, true);
-        Chat.push("系統", `已建立房間 ${id}，把房號傳給好友即可開戰！`, true);
+        this.roomCode = id;
+        this.updateInviteUI(id);
+        this.setStatus(`✅ 房間已建立：${id}（複製下方邀請連結傳給好友即可一鍵加入！）`, true);
+        Chat.push("系統", `已建立房間 ${id}，可點「🔗 複製邀請連結」傳給好友一鍵直連開戰！`, true);
       });
       this.peer.on("connection", (conn) => {
         this.peerConn = conn;
@@ -2699,12 +2796,14 @@ const Net = {
     }
   },
 
-  async joinRoomCloud() {
-    const code = (document.getElementById("online-join-code").value || "").trim().toUpperCase();
-    if (!code) { UI.toast("請輸入房主的房間代碼"); return; }
+  async joinRoomCloud(isAuto = false) {
+    const inp = document.getElementById("online-join-code");
+    const code = this.parseRoomCode(inp ? inp.value : "");
+    if (!code) { UI.toast("請輸入房主的房間代碼或貼上邀請連結"); return; }
+    if (inp) inp.value = code;
     this.disconnect();
     this.role = "GUEST";
-    this.setStatus(`⏳ 正在連線至房間 ${code}...`);
+    this.setStatus(isAuto ? `🔗 偵測到好友邀請連結，正在一鍵直連房間 ${code}...` : `⏳ 正在連線至房間 ${code}...`);
     try {
       const PeerCtor = await this.ensurePeerJS();
       this.peer = new PeerCtor({ config: { iceServers: this.iceServers } });
@@ -2714,14 +2813,21 @@ const Net = {
         conn.on("open", () => {
           this.connected = true;
           Game.mode = "ONLINE_GUEST";
-          this.setStatus("🟢 已連上房主！等待房主按下開始開戰...", true);
+          this.setStatus(`🟢 已連上房主（${code}）！可先設定上方暱稱造型，等待房主開始開戰...`, true);
           this.sendMyProfile();
           Chat.push("系統", `🎉 已成功加入房間 ${code}！`, false);
         });
         conn.on("data", (d) => this.handleIncoming(d));
         conn.on("close", () => { this.connected = false; this.setStatus("⚠ 與房主斷線"); });
+        conn.on("error", (err) => this.setStatus("⚠ 連線異常：" + (err.message || err)));
       });
-      this.peer.on("error", (err) => this.setStatus("⚠ " + (err.message || err)));
+      this.peer.on("error", (err) => {
+        if (err && err.type === "peer-unavailable") {
+          this.setStatus(`⚠ 找不到房間 ${code}（房主可能尚未開啟或已關閉，確認後可再點「加入房間」重試）`);
+        } else {
+          this.setStatus("⚠ " + (err.message || err));
+        }
+      });
     } catch (e) {
       this.setStatus("⚠ " + e.message);
     }
@@ -2818,6 +2924,8 @@ const Net = {
     try { if (this.pc) this.pc.close(); } catch (e) {}
     this.peer = this.peerConn = this.dc = this.pc = null;
     this.role = "NONE";
+    this.roomCode = "";
+    this.updateInviteUI("");
     const btn = document.getElementById("btn-online-start");
     if (btn) btn.disabled = true;
   }
@@ -3216,7 +3324,19 @@ const UI = {
 
     // Online WebRTC buttons
     document.getElementById("btn-cloud-host").addEventListener("click", () => Net.createRoomCloud());
-    document.getElementById("btn-cloud-join").addEventListener("click", () => Net.joinRoomCloud());
+    document.getElementById("btn-cloud-join").addEventListener("click", () => Net.joinRoomCloud(false));
+    document.getElementById("btn-copy-code").addEventListener("click", () => {
+      const v = (document.getElementById("online-room-code").value || "").trim();
+      if (v) Net.copyText(v, `📋 已複製房號：${v}`);
+    });
+    document.getElementById("btn-copy-invite").addEventListener("click", () => {
+      const v = (document.getElementById("online-invite-url").value || "").trim();
+      if (v) Net.copyText(v, "🔗 已複製邀請連結！傳給好友點開即可一鍵直連！");
+    });
+    ["online-room-code", "online-invite-url"].forEach(id => {
+      const el = document.getElementById(id);
+      if (el) el.addEventListener("focus", () => el.select());
+    });
     document.getElementById("btn-online-start").addEventListener("click", () => Net.startOnlineMatch());
     document.getElementById("btn-sdp-offer").addEventListener("click", () => Net.createManualOffer());
     document.getElementById("btn-sdp-accept").addEventListener("click", () => Net.acceptManualOffer());
@@ -3284,6 +3404,7 @@ Promise.all([preloadImages(), WasmCore.init()]).then(() => {
   UI.syncScreens();
   UI.renderHud();
   Chat.push("系統", "⚡ Rust + WebAssembly 確定性核心已就緒！全 5 大世界 20 關原版土星場景與 WebRTC Rollback 連線對戰全面開放！", true);
+  Net.checkInviteUrl();
   requestAnimationFrame(mainLoop);
 });
 
@@ -3341,7 +3462,10 @@ window.__SATURN_BOMB_TEST__ = {
   getFloats: () => Game.floatingTexts.map(f => f.text),
   getExit: () => Game.exitPortal,
   openModal: (id) => UI.openModal(id),
-  closeModal: (id) => UI.closeModal(id)
+  closeModal: (id) => UI.closeModal(id),
+  buildInviteUrl: (c) => Net.buildInviteUrl(c),
+  parseRoomCode: (raw) => Net.parseRoomCode(raw),
+  previewHostInvite: (code) => { Net.roomCode = code; Net.updateInviteUI(code); }
 };
 
 })();
