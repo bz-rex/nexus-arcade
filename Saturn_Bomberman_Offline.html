@@ -200,6 +200,19 @@ html, body {
   border-color: #fde047; background: rgba(234, 179, 8, 0.22); color: #fef08a;
   box-shadow: 0 0 10px rgba(250, 204, 21, 0.55);
 }
+.skin-btn.taken {
+  position: relative; opacity: 0.45; cursor: not-allowed;
+  border-color: #ef4444; background: rgba(127, 29, 29, 0.35);
+  filter: grayscale(0.45);
+}
+.skin-btn.taken:hover { transform: none; border-color: #ef4444; }
+.skin-taken-tag {
+  display: none; position: absolute; top: 2px; left: 2px; right: 2px;
+  background: rgba(220, 38, 38, 0.94); color: #fff; font-size: 8.5px; font-weight: 900;
+  border-radius: 4px; padding: 1px 2px; line-height: 1.15; text-align: center;
+  pointer-events: none; letter-spacing: -0.3px;
+}
+.skin-btn.taken .skin-taken-tag { display: block; }
 .skin-spr {
   display: block; width: 32px; height: 48px; image-rendering: pixelated;
   background-repeat: no-repeat; pointer-events: none;
@@ -1395,6 +1408,9 @@ const Game = {
     } else if (!isOnline && !this.battle2PLocal) {
       p2Name = "";
     }
+    if ((isOnline || this.battle2PLocal) && p2Col === p1Col) {
+      p2Col = (p1Col + 1) % 8;
+    }
     this.humanNames = [p1Name, p2Name || "2P"];
     ex.sb_set_player_color(0, p1Col);
     if (isOnline || this.battle2PLocal) ex.sb_set_player_color(1, p2Col);
@@ -2577,6 +2593,11 @@ const Net = {
     }
   },
 
+  pickAlternateColor(avoidIdx) {
+    const av = ((avoidIdx | 0) % 8 + 8) % 8;
+    return (av + 1) % 8;
+  },
+
   handleIncoming(raw) {
     let msg;
     try { msg = typeof raw === "string" ? JSON.parse(raw) : raw; } catch (e) { return; }
@@ -2586,8 +2607,19 @@ const Net = {
       Chat.push(msg.from || (this.peerProfile ? this.peerProfile.name : "好友"), msg.text || "", false);
     } else if (msg.t === "profile") {
       const fallback = this.role === "HOST" ? "2P" : "1P";
-      this.peerProfile = { name: getSafeNick(msg.name, fallback), color: (msg.color | 0) % 8 };
-      this.updatePeerProfileUI();
+      const peerCol = ((msg.color | 0) % 8 + 8) % 8;
+      this.peerProfile = { name: getSafeNick(msg.name, fallback), color: peerCol };
+      // Anti-duplicate color guard: Guest automatically shifts to the next free color if colliding with Host!
+      if (this.role === "GUEST" && (((saveData.p1Color | 0) % 8 + 8) % 8) === peerCol) {
+        const nextCol = this.pickAlternateColor(peerCol);
+        saveData.p1Color = nextCol;
+        persistSave();
+        const hostColName = BOMBER_COLORS[peerCol]?.name || "該造型";
+        const newColName = BOMBER_COLORS[nextCol]?.name || "新造型";
+        UI.toast(`🎨 房主已選「${hostColName}」，已自動為你切換為「${newColName}」避免撞色！`, 3400);
+        this.sendMyProfile();
+      }
+      UI.syncProfileInputs();
       if (this.role === "HOST") {
         this.setStatus(`🟢 好友「${this.peerProfile.name}」已就緒！按下方開始開戰`, true);
       }
@@ -2788,7 +2820,7 @@ const Net = {
           Chat.push("系統", "🎉 連線好友已加入房間！", false);
         });
         conn.on("data", (d) => this.handleIncoming(d));
-        conn.on("close", () => { this.connected = false; this.setStatus("⚠ 好友已斷線"); });
+        conn.on("close", () => { this.connected = false; this.peerProfile = null; UI.syncProfileInputs(); this.setStatus("⚠ 好友已斷線"); });
       });
       this.peer.on("error", (err) => this.setStatus("⚠ " + (err.message || err)));
     } catch (e) {
@@ -2818,7 +2850,7 @@ const Net = {
           Chat.push("系統", `🎉 已成功加入房間 ${code}！`, false);
         });
         conn.on("data", (d) => this.handleIncoming(d));
-        conn.on("close", () => { this.connected = false; this.setStatus("⚠ 與房主斷線"); });
+        conn.on("close", () => { this.connected = false; this.peerProfile = null; UI.syncProfileInputs(); this.setStatus("⚠ 與房主斷線"); });
         conn.on("error", (err) => this.setStatus("⚠ 連線異常：" + (err.message || err)));
       });
       this.peer.on("error", (err) => {
@@ -2881,7 +2913,7 @@ const Net = {
       Chat.push("系統", "🟢 WebRTC P2P 直連已建立！", false);
     };
     dc.onmessage = (e) => this.handleIncoming(e.data);
-    dc.onclose = () => { this.connected = false; this.setStatus("⚠ P2P 連線已關閉"); };
+    dc.onclose = () => { this.connected = false; this.peerProfile = null; UI.syncProfileInputs(); this.setStatus("⚠ P2P 連線已關閉"); };
   },
 
   waitIce(pc) {
@@ -2894,8 +2926,10 @@ const Net = {
 
   buildMatchProfiles() {
     const me = this.getMyProfile();
-    const peer = this.peerProfile || { name: "2P", color: (me.color === 1 ? 0 : 1) };
-    return { p1Name: me.name, p1Color: me.color, p2Name: peer.name, p2Color: peer.color };
+    const peerRaw = this.peerProfile || { name: "2P", color: this.pickAlternateColor(me.color) };
+    let peerCol = ((peerRaw.color | 0) % 8 + 8) % 8;
+    if (peerCol === me.color) peerCol = this.pickAlternateColor(me.color);
+    return { p1Name: me.name, p1Color: me.color, p2Name: peerRaw.name, p2Color: peerCol };
   },
 
   startOnlineMatch() {
@@ -2926,6 +2960,7 @@ const Net = {
     this.role = "NONE";
     this.roomCode = "";
     this.updateInviteUI("");
+    if (typeof UI !== "undefined" && UI.syncProfileInputs) UI.syncProfileInputs();
     const btn = document.getElementById("btn-online-start");
     if (btn) btn.disabled = true;
   }
@@ -3158,6 +3193,26 @@ const UI = {
     });
   },
 
+  getTakenColorInfo(container) {
+    const id = container ? container.id : "";
+    const sl = container ? (container.dataset.skinSlot || "p1") : "p1";
+    const bt2pChk = document.getElementById("bt-2plocal");
+    const is2PLocal = !!(bt2pChk && bt2pChk.checked);
+    if (id === "online-my-skins" || id === "set-p1-skins") {
+      if (Net.connected && Net.peerProfile) {
+        return { idx: ((Net.peerProfile.color | 0) % 8 + 8) % 8, label: "對方已選" };
+      }
+      return { idx: -1, label: "" };
+    }
+    if (id === "bt-p1-skins" && is2PLocal) {
+      return { idx: ((saveData.p2Color | 0) % 8 + 8) % 8, label: "2P已選" };
+    }
+    if (sl === "p2" || id === "bt-p2-skins") {
+      return { idx: ((saveData.p1Color | 0) % 8 + 8) % 8, label: "1P已選" };
+    }
+    return { idx: -1, label: "" };
+  },
+
   renderSkinPickers() {
     const sprUri = IMG_URI.bombers_8color || "";
     document.querySelectorAll(".skin-picker").forEach(container => {
@@ -3165,6 +3220,7 @@ const UI = {
       const activeIdx = (slot === "p2" ? saveData.p2Color : saveData.p1Color) | 0;
       container.innerHTML = BOMBER_COLORS.map((bc, idx) => `
         <button type="button" class="skin-btn ${idx === activeIdx ? "active" : ""}" data-slot="${slot}" data-idx="${idx}" title="${bc.name}">
+          <span class="skin-taken-tag"></span>
           <span class="skin-spr" data-row="${idx}"></span>
           <span style="color:${bc.hex}">${bc.name.slice(0, 2)}</span>
         </button>
@@ -3181,6 +3237,11 @@ const UI = {
         btn.addEventListener("click", () => {
           const sl = btn.dataset.slot;
           const idx = parseInt(btn.dataset.idx, 10) % 8;
+          const taken = this.getTakenColorInfo(container);
+          if (taken.idx === idx) {
+            UI.toast(`🚫 此造型已由${taken.label.replace("已選", "")}選取，請選其他顏色！`, 2200);
+            return;
+          }
           if (sl === "p2") saveData.p2Color = idx;
           else saveData.p1Color = idx;
           persistSave();
@@ -3200,9 +3261,16 @@ const UI = {
     if (el2 && document.activeElement !== el2) el2.value = saveData.p2Name || "";
     document.querySelectorAll(".skin-picker").forEach(container => {
       const sl = container.dataset.skinSlot || "p1";
-      const act = (sl === "p2" ? saveData.p2Color : saveData.p1Color) | 0;
+      const act = ((sl === "p2" ? saveData.p2Color : saveData.p1Color) | 0) % 8;
+      const taken = this.getTakenColorInfo(container);
       container.querySelectorAll(".skin-btn").forEach(b => {
-        b.classList.toggle("active", parseInt(b.dataset.idx, 10) === act);
+        const idx = parseInt(b.dataset.idx, 10);
+        const isTaken = (taken.idx === idx && idx !== act);
+        b.classList.toggle("active", idx === act);
+        b.classList.toggle("taken", isTaken);
+        b.disabled = isTaken;
+        const tag = b.querySelector(".skin-taken-tag");
+        if (tag) tag.textContent = isTaken ? taken.label : "";
       });
     });
     Net.updatePeerProfileUI();
@@ -3234,6 +3302,11 @@ const UI = {
       bt2pChk.addEventListener("change", () => {
         const box = document.getElementById("bt-p2-profile");
         if (box) box.style.display = bt2pChk.checked ? "block" : "none";
+        if (bt2pChk.checked && ((saveData.p2Color | 0) % 8) === ((saveData.p1Color | 0) % 8)) {
+          saveData.p2Color = Net.pickAlternateColor(saveData.p1Color);
+          persistSave();
+        }
+        this.syncProfileInputs();
       });
     }
     document.getElementById("btn-go-story").addEventListener("click", () => {
@@ -3465,7 +3538,14 @@ window.__SATURN_BOMB_TEST__ = {
   closeModal: (id) => UI.closeModal(id),
   buildInviteUrl: (c) => Net.buildInviteUrl(c),
   parseRoomCode: (raw) => Net.parseRoomCode(raw),
-  previewHostInvite: (code) => { Net.roomCode = code; Net.updateInviteUI(code); }
+  previewHostInvite: (code) => { Net.roomCode = code; Net.updateInviteUI(code); },
+  simulateOnlinePeer: (role, peerName, peerColor) => {
+    Net.role = role;
+    Net.connected = true;
+    Net.handleIncoming({ t: "profile", name: peerName, color: peerColor });
+  },
+  disconnectNet: () => Net.disconnect(),
+  getAllPlayerColors: () => Game.players.map(p => ({ id: p.id, name: p.name, colorIdx: p.colorIdx }))
 };
 
 })();
