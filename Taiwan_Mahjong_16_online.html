@@ -382,6 +382,34 @@
     box-shadow: 0 1px 3px rgba(0, 0, 0, 0.5);
   }
 
+  .avatar-option.taken {
+    opacity: 0.44;
+    cursor: not-allowed;
+    border-color: rgba(239, 68, 68, 0.85);
+    background: rgba(127, 29, 29, 0.35);
+    filter: grayscale(0.5);
+  }
+  .avatar-option.taken:hover {
+    transform: none;
+    border-color: rgba(239, 68, 68, 0.85);
+    background: rgba(127, 29, 29, 0.35);
+  }
+  .av-taken-tag {
+    position: absolute;
+    top: 2px;
+    left: 2px;
+    right: 2px;
+    background: rgba(220, 38, 38, 0.94);
+    color: #fff;
+    font-size: 8.5px;
+    font-weight: 900;
+    border-radius: 4px;
+    padding: 1px 2px;
+    line-height: 1.15;
+    text-align: center;
+    pointer-events: none;
+  }
+
   .avatar-opt-img {
     width: 40px;
     height: 40px;
@@ -3165,7 +3193,9 @@
   }
 
   /* Avatar picker modal inside lobby */
+  #modal-avatar-picker { z-index: 150; }
   #modal-avatar-picker .modal-card { width: min(640px, 94vw); }
+  #lobby-av-grid { grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 8px; }
   #modal-net-info .modal-card { width: min(620px, 94vw); }
 
   /* Responsive lobby & chat adjustments */
@@ -3395,7 +3425,7 @@
             <h3>🙋 加入好友牌桌（房客）</h3>
             <p>輸入房主的 6 碼房間代碼（或掃 QR Code 自動帶入），立即入座同桌打麻將與聊天！</p>
             <div class="join-code-row">
-              <input type="text" class="join-code-input" id="input-room-code" maxlength="10" placeholder="輸入 6 碼房號">
+              <input type="text" class="join-code-input" id="input-room-code" maxlength="240" placeholder="輸入 6 碼房號或貼上邀請連結">
               <button type="button" class="primary-btn" id="btn-join-room" style="padding:9px 16px;font-size:14px;">加入牌桌</button>
             </div>
             <div style="display:flex;justify-content:space-between;align-items:center;gap:6px;flex-wrap:wrap;">
@@ -7730,9 +7760,9 @@ const NetMJ = (() => {
 
   async function joinRoom({ code, name, avatarId } = {}) {
     leaveRoom(true);
-    const clean = String(code || '').trim().toUpperCase().replace(/[^A-Z0-9]/g, '');
+    const clean = parseRoomCode(code);
     if (clean.length !== 6 || !BROKERS[clean[0]]) {
-      throw new Error('請輸入正確的 6 碼房間代碼（例如 S4K9M2 或 N4K9M2）！');
+      throw new Error('請輸入正確的 6 碼房間代碼或貼上邀請連結（例如 S4K9M2）！');
     }
     setMyName(name || getMyName());
     if (avatarId) setMyAvatar(avatarId);
@@ -8169,6 +8199,38 @@ const NetMJ = (() => {
     }
   }
 
+  /* ---- 角色防撞角與房號解析 helpers ---- */
+  const PUBLIC_GAME_URL = 'https://bz-rex.github.io/nexus-arcade/Taiwan_Mahjong_16_online.html';
+
+  function parseRoomCode(raw) {
+    let s = String(raw || '').trim();
+    if (!s) return '';
+    try {
+      if (/^https?:\/\//i.test(s) || s.includes('room=')) {
+        const m = s.match(/[?#&]room=([^&#]+)/i);
+        if (m) s = decodeURIComponent(m[1]);
+      }
+    } catch (e) {}
+    return s.trim().toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 6);
+  }
+
+  function isAvatarTaken(avatarId, excludeSlot = -1) {
+    if (!room || !avatarId) return false;
+    return room.seats.some((s, idx) => idx !== excludeSlot && s.avatarId === avatarId);
+  }
+
+  function pickUnusedAvatar(excludeSlot = -1, preferredId = null) {
+    const used = new Set(room ? room.seats.filter((_, idx) => idx !== excludeSlot).map(s => s.avatarId) : []);
+    if (preferredId && AVATAR_CATALOG[preferredId] && !used.has(preferredId)) return preferredId;
+    for (const id of PLAYER_SELECTABLE_AVATARS) {
+      if (!used.has(id)) return id;
+    }
+    for (const id of Object.keys(AVATAR_CATALOG)) {
+      if (!used.has(id)) return id;
+    }
+    return preferredId && AVATAR_CATALOG[preferredId] ? preferredId : 'youth_boy';
+  }
+
   /* ---- 席位分配 ---- */
   function assignSeatForPeer(uid, name, avatarId) {
     if (!room) return null;
@@ -8178,7 +8240,7 @@ const NetMJ = (() => {
       seat.away = false;
       seat.aiPilot = false;
       if (name && !room.started) seat.name = name;
-      if (avatarId && !room.started) seat.avatarId = avatarId;
+      if (avatarId && !room.started && !isAvatarTaken(avatarId, seat.slot)) seat.avatarId = avatarId;
       return seat;
     }
     if (room.started) {
@@ -8205,7 +8267,13 @@ const NetMJ = (() => {
     seat.ready = false;
     seat.name = name || `牌友 ${seat.slot + 1}`;
     seat.roleDesc = '連線玩家';
-    if (avatarId && AVATAR_CATALOG[avatarId]) seat.avatarId = avatarId;
+    const desired = (avatarId && AVATAR_CATALOG[avatarId]) ? avatarId : seat.avatarId;
+    const assigned = pickUnusedAvatar(seat.slot, desired);
+    seat.avatarId = assigned;
+    if (avatarId && AVATAR_CATALOG[avatarId] && assigned !== avatarId) {
+      const lbl = AVATAR_CATALOG[assigned]?.label || assigned;
+      pushSystemChat(`🎨 「${seat.name}」原本選擇的角色已被使用，已自動切換為「${lbl}」避免撞角！`);
+    }
     return seat;
   }
 
@@ -8252,9 +8320,13 @@ const NetMJ = (() => {
       s.uid = null; s.connected = false; s.ready = false; s.aiPilot = false;
       s.name = '等待好友加入...';
     }
-    Object.assign(s, patch);
-    if (slot === 0 && patch.name) setMyName(patch.name);
-    if (slot === 0 && patch.avatarId) setMyAvatar(patch.avatarId);
+    const nextPatch = { ...patch };
+    if (nextPatch.avatarId !== undefined && isAvatarTaken(nextPatch.avatarId, slot)) {
+      delete nextPatch.avatarId;
+    }
+    Object.assign(s, nextPatch);
+    if (slot === 0 && nextPatch.name) setMyName(nextPatch.name);
+    if (slot === 0 && nextPatch.avatarId) setMyAvatar(nextPatch.avatarId);
     broadcastRoomUpdate();
   }
 
@@ -8277,13 +8349,20 @@ const NetMJ = (() => {
       const myS = room?.seats[0];
       if (!myS) return;
       if (name !== undefined) { setMyName(name); myS.name = getMyName(); }
-      if (avatarId !== undefined && AVATAR_CATALOG[avatarId]) { setMyAvatar(avatarId); myS.avatarId = avatarId; }
+      if (avatarId !== undefined && AVATAR_CATALOG[avatarId] && !isAvatarTaken(avatarId, 0)) {
+        setMyAvatar(avatarId); myS.avatarId = avatarId;
+      }
       broadcastRoomUpdate();
       return;
     }
     if (role !== 'client') return;
+    const myS = getMySeatObj();
     if (name !== undefined) setMyName(name);
-    if (avatarId !== undefined) setMyAvatar(avatarId);
+    if (avatarId !== undefined && (!myS || !isAvatarTaken(avatarId, myS.slot))) {
+      setMyAvatar(avatarId);
+    } else if (avatarId !== undefined && myS && isAvatarTaken(avatarId, myS.slot)) {
+      return;
+    }
     sendToHost({ type: 'LOBBY_UPDATE', name, avatarId, ready });
   }
 
@@ -8437,7 +8516,7 @@ const NetMJ = (() => {
         rec.name = String(msg.name).trim().slice(0, 10) || rec.name;
         peerSeat.name = rec.name;
       }
-      if (msg.avatarId !== undefined && AVATAR_CATALOG[msg.avatarId]) {
+      if (msg.avatarId !== undefined && AVATAR_CATALOG[msg.avatarId] && !isAvatarTaken(msg.avatarId, peerSeat.slot)) {
         peerSeat.avatarId = msg.avatarId;
       }
       if (msg.ready !== undefined) peerSeat.ready = !!msg.ready;
@@ -8649,14 +8728,15 @@ const NetMJ = (() => {
   function getJoinURL() {
     if (!roomCode || connMode === 'lan_manual') return '';
     if (typeof location !== 'undefined' && /^https?:$/i.test(location.protocol)) {
-      return `${location.origin}${location.pathname}?room=${roomCode}`;
+      return `${location.origin}${location.pathname}?room=${encodeURIComponent(roomCode)}`;
     }
-    return '';
+    return `${PUBLIC_GAME_URL}?room=${encodeURIComponent(roomCode)}`;
   }
 
   return {
     BROKERS,
     on,
+    parseRoomCode, isAvatarTaken, pickUnusedAvatar, assignSeatForPeer,
     get myUid() { return myUid; },
     get role() { return role; },
     get connMode() { return connMode; },
@@ -8806,15 +8886,22 @@ class MahjongUI {
       };
     }
 
-    // Auto-fill ?room=XXXXXX URL parameter!
+    // Auto-fill & one-click auto-join ?room=XXXXXX URL parameter!
     try {
       const params = new URLSearchParams(window.location.search);
-      const urlRoom = (params.get('room') || '').trim().toUpperCase().replace(/[^A-Z0-9]/g, '');
+      let rawRoom = params.get('room') || '';
+      if (!rawRoom && window.location.hash) {
+        const hm = window.location.hash.match(/room=([^&]+)/i);
+        if (hm) rawRoom = decodeURIComponent(hm[1]);
+      }
+      const urlRoom = NetMJ.parseRoomCode(rawRoom);
       if (urlRoom.length === 6 && NetMJ.BROKERS[urlRoom[0]]) {
+        this.setSetupMode('online');
         const inp = document.getElementById('input-room-code');
         if (inp) inp.value = urlRoom;
         const st = document.getElementById('online-entry-status');
-        if (st) st.textContent = `🔗 已偵測邀請連結房號 ${urlRoom}，點擊「加入牌桌」立即上桌！`;
+        if (st) st.textContent = `🔗 偵測到好友牌桌邀請連結（${urlRoom}），正在一鍵自動連線加入...`;
+        setTimeout(() => this.doJoinRoom(urlRoom), 220);
       }
     } catch (_) {}
   }
@@ -9525,11 +9612,14 @@ class MahjongUI {
   async doJoinRoom(codeOverride = null) {
     this.sfx.ensureCtx();
     const name = (document.getElementById('input-player-name').value || '').trim() || '牌友';
-    const code = codeOverride || document.getElementById('input-room-code').value;
+    const rawCode = codeOverride || document.getElementById('input-room-code').value;
+    const code = NetMJ.parseRoomCode(rawCode);
+    const inp = document.getElementById('input-room-code');
+    if (inp && code) inp.value = code;
     const st = document.getElementById('online-entry-status');
-    st.textContent = `正在加入牌桌 ${String(code || '').toUpperCase()}...`;
+    st.textContent = `正在加入牌桌 ${code || String(rawCode || '').toUpperCase()}...`;
     try {
-      await NetMJ.joinRoom({ code, name, avatarId: this.setupAvatarId });
+      await NetMJ.joinRoom({ code: code || rawCode, name, avatarId: this.setupAvatarId });
     } catch (ex) {
       st.textContent = '❌ ' + (ex.message || '加入失敗');
     }
@@ -9655,6 +9745,11 @@ class MahjongUI {
             <button type="button" class="secondary-btn" id="btn-lb-copy-code" style="padding:5px 10px;font-size:12px;">📋 複製房號</button>
             <button type="button" class="secondary-btn" id="btn-lb-copy-link" style="padding:5px 10px;font-size:12px;border-color:#38bdf8;color:#bae6fd;">🔗 複製邀請連結</button>
           </div>
+          ${joinUrl ? `
+            <div style="display:flex;align-items:center;gap:6px;margin-top:2px;">
+              <input type="text" id="lb-invite-url" readonly value="${escHtml(joinUrl)}" style="flex:1;min-width:0;background:rgba(7,15,24,0.85);color:#7dd3fc;border:1px solid rgba(56,189,248,0.55);border-radius:6px;padding:4px 8px;font-size:11.5px;font-family:ui-monospace,monospace;">
+            </div>
+          ` : ''}
           <div style="font-size:11.5px;color:#d1fae5;">通道：${escHtml(NetMJ.transportLabel || '443 通道')} · ${escHtml(NetMJ.statusText)}</div>
         </div>
         ${rm.connMode !== 'lan_manual' ? `<div class="lobby-qr-box">${qrSvg}<span>掃描加入牌桌</span></div>` : ''}
@@ -9711,11 +9806,10 @@ class MahjongUI {
       this.copyToClipboard(rm.roomCode, `已複製房號 ${rm.roomCode}！`);
     });
     body.querySelector('#btn-lb-copy-link')?.addEventListener('click', () => {
-      const txt = joinUrl
-        ? `🀄 來打正宗台灣十六張麻將！一鍵進房：${joinUrl}（房號：${rm.roomCode}）`
-        : `🀄 來打正宗台灣十六張麻將！打開 Taiwan_Mahjong_16_online.html 輸入房號：${rm.roomCode}`;
-      this.copyToClipboard(txt, joinUrl ? '已複製一鍵邀請連結！' : '已複製房號邀請訊息！');
+      const txt = joinUrl || rm.roomCode;
+      this.copyToClipboard(txt, joinUrl ? '🔗 已複製好友一鍵邀請連結！傳給朋友點開即直連牌桌！' : '已複製房號！');
     });
+    body.querySelector('#lb-invite-url')?.addEventListener('focus', (e) => e.target.select());
 
     body.querySelector('#btn-lb-make-offer')?.addEventListener('click', async (e) => {
       e.currentTarget.disabled = true;
@@ -9786,14 +9880,29 @@ class MahjongUI {
     const grid = document.getElementById('lobby-av-grid');
     const rm = NetMJ.room;
     const curAv = rm && rm.seats[slot] ? rm.seats[slot].avatarId : this.setupAvatarId;
+    const usedBy = new Map();
+    if (rm && rm.seats) {
+      rm.seats.forEach((s, idx) => {
+        if (idx !== slot && s.avatarId) usedBy.set(s.avatarId, s.name || `${WINDS[idx]}位`);
+      });
+    }
     grid.innerHTML = '';
     for (const id of PLAYER_SELECTABLE_AVATARS) {
       const meta = AVATAR_CATALOG[id];
+      const takenOwner = usedBy.get(id);
+      const isTaken = !!takenOwner && id !== curAv;
       const btn = document.createElement('button');
       btn.type = 'button';
-      btn.className = 'avatar-option' + (id === curAv ? ' selected' : '');
-      btn.innerHTML = `<div class="avatar-opt-img">${getAvatarSVG(id)}</div><span>${meta.label}</span>`;
+      btn.className = 'avatar-option' + (id === curAv ? ' selected' : '') + (isTaken ? ' taken' : '');
+      btn.dataset.avatarId = id;
+      btn.disabled = isTaken;
+      if (isTaken) btn.title = `已被「${takenOwner}」選取`;
+      btn.innerHTML = `${isTaken ? '<span class="av-taken-tag">已被選走</span>' : ''}<div class="avatar-opt-img">${getAvatarSVG(id)}</div><span>${meta.label}</span>`;
       btn.addEventListener('click', () => {
+        if (isTaken) {
+          this.showToast(`🚫 該角色已被「${takenOwner}」選走，請選其他角色！`);
+          return;
+        }
         if (NetMJ.isHost() && slot > 0 && rm.seats[slot].type === 'ai') {
           NetMJ.hostUpdateSeat(slot, { avatarId: id });
         } else {
@@ -9825,6 +9934,7 @@ class MahjongUI {
           <div class="lobby-code-big" style="font-size:24px;">${escHtml(rm.roomCode)}</div>
           <div style="display:flex;gap:6px;margin-top:6px;flex-wrap:wrap;">
             <button type="button" class="secondary-btn" id="ni-copy-code" style="padding:4px 10px;font-size:12px;">📋 複製房號</button>
+            ${joinUrl ? `<button type="button" class="secondary-btn" id="ni-copy-link" style="padding:4px 10px;font-size:12px;border-color:#38bdf8;color:#bae6fd;">🔗 複製邀請連結</button>` : ''}
             ${!isH && !NetMJ.clientConnected && rm.connMode === 'auto' ? `<button type="button" class="primary-btn" id="ni-reconn" style="padding:4px 10px;font-size:12px;">🔄 立即重連</button>` : ''}
             ${!isH ? `<button type="button" class="secondary-btn" id="ni-to-solo" style="padding:4px 10px;font-size:12px;border-color:#fbbf24;color:#fde68a;">🤖 改本機 AI 續玩</button>` : ''}
           </div>
@@ -9864,6 +9974,9 @@ class MahjongUI {
 
     body.querySelector('#ni-copy-code')?.addEventListener('click', () => {
       this.copyToClipboard(rm.roomCode, `已複製房號 ${rm.roomCode}！`);
+    });
+    body.querySelector('#ni-copy-link')?.addEventListener('click', () => {
+      if (joinUrl) this.copyToClipboard(joinUrl, '🔗 已複製好友邀請連結！');
     });
     body.querySelector('#ni-reconn')?.addEventListener('click', () => {
       NetMJ.reconnectClient().catch(() => {});
@@ -9927,6 +10040,7 @@ class MahjongUI {
     if (!NetMJ.isHost() || !NetMJ.room) return;
     const rm = NetMJ.room;
     rm.started = true;
+    const usedAvs = new Set();
     const seatsConfig = rm.seats.map((s, idx) => {
       const hasHuman = (s.type === 'host') || (s.type === 'human' && !!s.uid);
       if (!hasHuman) {
@@ -9936,6 +10050,11 @@ class MahjongUI {
         s.aiPilot = false;
         s.name = s.aiName || `AI牌友${idx}`;
       }
+      if (!s.avatarId || !AVATAR_CATALOG[s.avatarId] || usedAvs.has(s.avatarId)) {
+        const free = PLAYER_SELECTABLE_AVATARS.find(id => !usedAvs.has(id)) || Object.keys(AVATAR_CATALOG).find(id => !usedAvs.has(id)) || 'youth_boy';
+        s.avatarId = free;
+      }
+      usedAvs.add(s.avatarId);
       s.nextRoundReady = false;
       return {
         seat: idx,

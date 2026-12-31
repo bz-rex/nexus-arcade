@@ -12246,12 +12246,39 @@ const NetMP = (() => {
     return room;
   }
 
+  /* ---- 房號解析與角色防撞角 helpers ---- */
+  const PUBLIC_GAME_URL = 'https://bz-rex.github.io/nexus-arcade/Taiwan_Richman_online.html';
+
+  function parseRoomCode(raw) {
+    let s = String(raw || '').trim();
+    if (!s) return '';
+    try {
+      if (/^https?:\/\//i.test(s) || s.includes('room=')) {
+        const m = s.match(/[?#&]room=([^&#]+)/i);
+        if (m) s = decodeURIComponent(m[1]);
+      }
+    } catch (e) {}
+    return s.trim().toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 6);
+  }
+
+  function isCharTaken(charId, excludeSlot = -1) {
+    if (!room || !charId) return false;
+    return room.seats.some((s, idx) => idx !== excludeSlot && s.type !== 'off' && s.charId === charId);
+  }
+
+  function pickUnusedChar(excludeSlot = -1, preferredId = null) {
+    const used = new Set(room ? room.seats.filter((s, idx) => idx !== excludeSlot && s.type !== 'off').map(s => s.charId) : []);
+    if (preferredId && GameData.CHARACTERS.some(c => c.id === preferredId) && !used.has(preferredId)) return preferredId;
+    const free = GameData.CHARACTERS.find(c => !used.has(c.id));
+    return free ? free.id : (preferredId || GameData.CHARACTERS[0].id);
+  }
+
   /* ---- 房客：透過 6 碼房號加入（區網＋外網自動直連＋防 NAT/防火牆自動 443 穿透） ---- */
   async function joinRoom({ code, name } = {}) {
     leaveRoom(true);
-    const clean = String(code || '').trim().toUpperCase().replace(/[^A-Z0-9]/g, '');
+    const clean = parseRoomCode(code);
     if (clean.length !== 6 || !BROKERS[clean[0]]) {
-      throw new Error('請輸入正確的 6 碼房間代碼（例如 S4K9M2 或 N4K9M2）！');
+      throw new Error('請輸入正確的 6 碼房間代碼或貼上邀請連結（例如 S4K9M2）！');
     }
     setMyName(name || getMyName());
     role = 'client';
@@ -12839,7 +12866,12 @@ const NetMP = (() => {
     seat.uid = uid;
     seat.connected = true;
     seat.ready = false;
-    if (!room.savedResume) seat.name = name || `玩家 ${seat.slot + 1}`;
+    if (!room.savedResume) {
+      seat.name = name || `玩家 ${seat.slot + 1}`;
+      if (isCharTaken(seat.charId, seat.slot)) {
+        seat.charId = pickUnusedChar(seat.slot);
+      }
+    }
     return seat;
   }
 
@@ -12895,26 +12927,33 @@ const NetMP = (() => {
     if (role !== 'host' || !room) return;
     const s = room.seats[slot];
     if (!s) return;
-    if (patch.type === 'ai') {
+    const wasOff = (s.type === 'off');
+    const nextPatch = { ...patch };
+    if (nextPatch.charId !== undefined && isCharTaken(nextPatch.charId, slot)) {
+      delete nextPatch.charId;
+    }
+    if (nextPatch.type === 'ai') {
       if (s.uid && s.slot !== 0) {
         sendToPeer(s.uid, { type: 'KICKED', reason: '房主已將此席位改為 AI 電腦' });
         hostPeers.delete(s.uid);
       }
       s.uid = null; s.connected = true; s.ready = true;
-      const ch = GameData.CHARACTERS.find(c => c.id === s.charId);
+      if (wasOff && isCharTaken(s.charId, slot)) s.charId = pickUnusedChar(slot);
+      const ch = GameData.CHARACTERS.find(c => c.id === (nextPatch.charId || s.charId));
       if (!room.savedResume) s.name = ch ? ch.name : `電腦 ${slot + 1}`;
-    } else if (patch.type === 'off') {
+    } else if (nextPatch.type === 'off') {
       if (s.uid && s.slot !== 0) {
         sendToPeer(s.uid, { type: 'KICKED', reason: '房主關閉了此席位' });
         hostPeers.delete(s.uid);
       }
       s.uid = null; s.connected = false; s.ready = false;
-    } else if (patch.type === 'human' && s.type !== 'human') {
+    } else if (nextPatch.type === 'human' && s.type !== 'human') {
       s.uid = null; s.connected = false; s.ready = false;
+      if (wasOff && isCharTaken(s.charId, slot)) s.charId = pickUnusedChar(slot);
       if (!room.savedResume) s.name = '等待加入...';
     }
-    Object.assign(s, patch);
-    if (slot === 0 && patch.name) setMyName(patch.name);
+    Object.assign(s, nextPatch);
+    if (slot === 0 && nextPatch.name) setMyName(nextPatch.name);
     broadcastRoomUpdate();
   }
 
@@ -12976,7 +13015,7 @@ const NetMP = (() => {
       const myS = room?.seats[0];
       if (!myS) return;
       if (name !== undefined) { setMyName(name); myS.name = getMyName(); }
-      if (charId !== undefined) {
+      if (charId !== undefined && !isCharTaken(charId, myS.slot)) {
         myS.charId = charId;
         if (outfit === undefined && typeof WardrobeMgr !== 'undefined') myS.outfit = WardrobeMgr.getOutfit(charId);
       }
@@ -12985,6 +13024,8 @@ const NetMP = (() => {
       return;
     }
     if (role !== 'client') return;
+    const myS = getMySeatObj();
+    if (charId !== undefined && myS && isCharTaken(charId, myS.slot)) return;
     if (name !== undefined) setMyName(name);
     let sendOutfit = outfit;
     if (charId !== undefined && sendOutfit === undefined && typeof WardrobeMgr !== 'undefined') {
@@ -13078,7 +13119,14 @@ const NetMP = (() => {
       });
       Game.loadState(st, `🌐 多人連線續玩：${room.savedResume.label}！`, true);
     } else {
+      const usedCids = new Set();
       const roster = activeSeats.map((s, idx) => {
+        // Guarantee 100% unique character across all humans + AI
+        if (!s.charId || usedCids.has(s.charId)) {
+          const free = GameData.CHARACTERS.find(c => !usedCids.has(c.id));
+          if (free) s.charId = free.id;
+        }
+        usedCids.add(s.charId);
         // Unfilled human seat converts to AI automatically so game never starts with ghost slot
         const isAI = (s.type === 'ai') || (s.type === 'human' && !s.uid);
         if (isAI && s.type === 'human') {
@@ -13753,17 +13801,18 @@ const NetMP = (() => {
     if (!roomCode || connMode === 'lan_manual') return '';
     if (customBaseUrl && /^https?:\/\//i.test(customBaseUrl.trim())) {
       const u = customBaseUrl.trim().split('?')[0];
-      return `${u}?room=${roomCode}`;
+      return `${u}?room=${encodeURIComponent(roomCode)}`;
     }
     if (typeof location !== 'undefined' && /^https?:$/i.test(location.protocol)) {
-      return `${location.origin}${location.pathname}?room=${roomCode}`;
+      return `${location.origin}${location.pathname}?room=${encodeURIComponent(roomCode)}`;
     }
-    return '';
+    return `${PUBLIC_GAME_URL}?room=${encodeURIComponent(roomCode)}`;
   }
 
   return {
     BROKERS,
     on,
+    parseRoomCode, isCharTaken, pickUnusedChar, assignSeatForPeer,
     get myUid() { return myUid; },
     get role() { return role; },
     get connMode() { return connMode; },
@@ -13897,12 +13946,17 @@ const OnlineUI = (() => {
       }
     });
 
-    // 偵測網址 ?room=XXXXXX 一鍵邀請參數
+    // 偵測網址 ?room=XXXXXX 一鍵邀請參數並自動連線（無參數時零外部請求）
     try {
       const sp = new URLSearchParams(location.search || '');
-      const inviteCode = (sp.get('room') || '').trim().toUpperCase().replace(/[^A-Z0-9]/g, '');
-      if (inviteCode.length === 6) {
-        setTimeout(() => openEntryModal(inviteCode), 320);
+      let rawInvite = sp.get('room') || '';
+      if (!rawInvite && location.hash) {
+        const hm = location.hash.match(/room=([^&]+)/i);
+        if (hm) rawInvite = decodeURIComponent(hm[1]);
+      }
+      const inviteCode = NetMP.parseRoomCode(rawInvite);
+      if (inviteCode.length === 6 && NetMP.BROKERS[inviteCode[0]]) {
+        setTimeout(() => openEntryModal(inviteCode, '', true), 280);
       }
     } catch (e) {}
 
@@ -13948,7 +14002,7 @@ const OnlineUI = (() => {
   }
 
   /* ---- 連線入口彈窗（建立房間 / 房號加入 / 純區網手動連線） ---- */
-  function openEntryModal(prefillJoinCode = '', prefillHostCode = '') {
+  function openEntryModal(prefillJoinCode = '', prefillHostCode = '', autoJoin = false) {
     if (NetMP.isActive()) {
       if (NetMP.room?.started) openInGameNetModal();
       else showLobby();
@@ -13956,6 +14010,7 @@ const OnlineUI = (() => {
     }
     let activeTab = prefillJoinCode ? 'join' : 'create';
     let lanAnswerCode = '';
+    let autoJoinFired = false;
 
     ModalUI.show({
       title: '🌐 線上／區網多人連線（純單檔免架服）',
@@ -14047,15 +14102,18 @@ const OnlineUI = (() => {
           } else if (activeTab === 'join') {
             panel.innerHTML = `
               <div style="margin-bottom:10px;">
-                <label style="display:block;font-size:12.5px;font-weight:900;margin-bottom:4px;">🔑 輸入房主的 6 碼房間代碼：</label>
-                <input type="text" class="net-input code-input" id="ne-code" maxlength="6" value="${esc(prefillJoinCode)}" placeholder="例如 S4K9M2" />
+                <label style="display:block;font-size:12.5px;font-weight:900;margin-bottom:4px;">🔑 輸入房主的 6 碼房間代碼（或貼上邀請連結）：</label>
+                <input type="text" class="net-input code-input" id="ne-code" maxlength="240" value="${esc(prefillJoinCode)}" placeholder="例如 S4K9M2 或貼上完整邀請網址" />
               </div>
               <button type="button" class="btn-sketch btn-primary" style="width:100%;" id="btn-do-join">🚀 立即加入房間</button>
               <div id="ne-join-stat" style="margin-top:8px;font-size:12px;font-weight:800;color:#1e40af;"></div>
             `;
             const doJoin = async () => {
               const btn = panel.querySelector('#btn-do-join');
-              const code = (panel.querySelector('#ne-code')?.value || '').trim().toUpperCase();
+              const rawVal = panel.querySelector('#ne-code')?.value || '';
+              const code = NetMP.parseRoomCode(rawVal) || rawVal.trim().toUpperCase();
+              const inpEl = panel.querySelector('#ne-code');
+              if (inpEl && code) inpEl.value = code;
               errEl.textContent = '';
               btn.disabled = true; btn.textContent = '⏳ 正在連線並配對房間...';
               const offFail = NetMP.on((ev, msg) => {
@@ -14080,6 +14138,12 @@ const OnlineUI = (() => {
             };
             panel.querySelector('#btn-do-join')?.addEventListener('click', doJoin);
             panel.querySelector('#ne-code')?.addEventListener('keydown', (e) => { if (e.key === 'Enter') doJoin(); });
+            if (autoJoin && prefillJoinCode && !autoJoinFired) {
+              autoJoinFired = true;
+              const st = panel.querySelector('#ne-join-stat');
+              if (st) st.textContent = `🔗 偵測到好友邀請連結（${prefillJoinCode}），正在一鍵自動連線...`;
+              setTimeout(() => doJoin(), 120);
+            }
           } else {
             // 無外網純區網手動交換加入
             panel.innerHTML = `
@@ -14192,16 +14256,21 @@ const OnlineUI = (() => {
             <div class="room-code-big">${esc(rm.roomCode)}</div>
             <div class="invite-btn-row">
               <button type="button" class="btn-sketch btn-sm btn-primary" id="btn-copy-code">📋 複製房號</button>
-              <button type="button" class="btn-sketch btn-sm btn-success" id="btn-copy-invite">${joinUrl ? '🔗 複製一鍵邀請連結' : '💬 複製邀請文案'}</button>
+              <button type="button" class="btn-sketch btn-sm btn-success" id="btn-copy-invite">🔗 複製一鍵邀請連結</button>
             </div>
+            ${joinUrl ? `
+              <div style="margin-top:7px;">
+                <input type="text" id="lobby-invite-url" readonly value="${esc(joinUrl)}" style="width:100%;max-width:440px;padding:4px 8px;border:1.8px solid #0284c7;border-radius:8px;background:#f0f9ff;color:#0369a1;font-size:11.5px;font-weight:800;font-family:ui-monospace,monospace;" />
+              </div>
+            ` : ''}
             ${isFile ? `
-              <div style="margin-top:8px;font-size:11.5px;color:#6b4f3a;line-height:1.4;">
-                💡 目前為本機 HTML 開啟：朋友打開同份 <b>Taiwan_Richman_online.html</b> 輸入房號即可加入；若已放到網站／區網伺服器，可填入網址讓右側 QR 變成掃碼直連：
-                <input type="text" id="inp-custom-url" value="${esc(customShareBaseUrl)}" placeholder="選填：https://你的網址/Taiwan_Richman_online.html" style="margin-top:4px;width:100%;max-width:380px;padding:3px 7px;border:1.8px solid #2c2119;border-radius:8px;font-size:11.5px;font-family:var(--font-main);" />
+              <div style="margin-top:6px;font-size:11.5px;color:#6b4f3a;line-height:1.4;">
+                💡 本機開啟時已自動帶入 GitHub Pages 線上直連網址，傳給朋友點開即自動加入房間！（若有自架網址亦可覆蓋）：
+                <input type="text" id="inp-custom-url" value="${esc(customShareBaseUrl)}" placeholder="選填自訂網址：https://你的網址/Taiwan_Richman_online.html" style="margin-top:4px;width:100%;max-width:380px;padding:3px 7px;border:1.8px solid #2c2119;border-radius:8px;font-size:11.5px;font-family:var(--font-main);" />
               </div>
             ` : `
               <div style="margin-top:6px;font-size:11.5px;color:#166534;font-weight:800;">
-                📱 手機掃描右側 QR Code 或點擊邀請連結，即可直接開啟遊戲並自動帶入房號！
+                📱 傳送上方邀請連結或掃描右側 QR Code，朋友點開即自動連線加入本房間！
               </div>
             `}
           </div>
@@ -14408,11 +14477,9 @@ const OnlineUI = (() => {
       copyText(rm.roomCode, `已複製房間代碼 ${rm.roomCode}！`);
     });
     hostEl.querySelector('#btn-copy-invite')?.addEventListener('click', () => {
-      const msg = joinUrl
-        ? `🎲 來玩《寶島大富翁》連線對戰！點連結直接進房：${joinUrl}（房號：${rm.roomCode}）`
-        : `🎲 來玩《寶島大富翁》連線對戰！打開 Taiwan_Richman_online.html → 連線對戰 → 輸入房號：${rm.roomCode}`;
-      copyText(msg, joinUrl ? '已複製一鍵邀請連結！' : '已複製邀請文案與房號！');
+      copyText(joinUrl || rm.roomCode, joinUrl ? '🔗 已複製一鍵邀請連結！傳給好友點開即直連加入！' : '已複製房號！');
     });
+    hostEl.querySelector('#lobby-invite-url')?.addEventListener('focus', (e) => e.target.select());
     hostEl.querySelector('#inp-custom-url')?.addEventListener('change', (e) => {
       customShareBaseUrl = e.target.value.trim();
       renderLobby();
@@ -14489,8 +14556,14 @@ const OnlineUI = (() => {
       const slot = Number(btn.dataset.seatPick);
       const seat = rm.seats[slot];
       if (!seat) return;
-      const used = new Set(rm.seats.filter((x, i) => i !== slot && x.type !== 'off').map(x => x.charId));
-      openLobbyCharPicker(seat.charId, used, (cid) => {
+      const usedBy = new Map();
+      rm.seats.forEach((x, i) => {
+        if (i !== slot && x.type !== 'off' && x.charId) {
+          const lbl = (x.type === 'human' && !x.uid) ? '空席預留' : `${x.name || `玩家${i + 1}`}已選`;
+          usedBy.set(x.charId, lbl);
+        }
+      });
+      openLobbyCharPicker(seat.charId, usedBy, (cid) => {
         if (isH && slot !== 0) {
           const ch = GameData.CHARACTERS.find(c => c.id === cid);
           const aiNick = (seat.type === 'ai' && typeof WardrobeMgr !== 'undefined' && WardrobeMgr.getPlayerNickname)
@@ -14540,15 +14613,16 @@ const OnlineUI = (() => {
     });
   }
 
-  function openLobbyCharPicker(curCharId, usedSet, onPicked) {
+  function openLobbyCharPicker(curCharId, usedMap, onPicked) {
     const EXPR_LIST = ['normal', 'happy', 'shock', 'angry', 'dizzy', 'cheer'];
     ModalUI.show({
-      title: '🎭 選擇參賽角色（6 種手繪情緒表情）',
+      title: '🎭 選擇參賽角色（防重複鎖定・6 種手繪情緒表情）',
       size: 'wide',
       closable: true,
       bodyHTML: `<div class="choice-grid">
         ${GameData.CHARACTERS.map(ch => {
-          const used = usedSet.has(ch.id);
+          const owner = usedMap instanceof Map ? usedMap.get(ch.id) : (usedMap && usedMap.has(ch.id) ? '其他玩家' : '');
+          const used = !!owner && ch.id !== curCharId;
           const o = typeof WardrobeMgr !== 'undefined' ? WardrobeMgr.getOutfit(ch.id) : null;
           const customNick = (typeof WardrobeMgr !== 'undefined' && WardrobeMgr.getCharNickname) ? WardrobeMgr.getCharNickname(ch.id) : '';
           return `<div class="choice-card ${used ? 'disabled' : ''}" data-lcid="${ch.id}" style="${ch.id === curCharId ? 'background:#fff3c4;border-color:#d97706;' : ''}">
@@ -14558,13 +14632,16 @@ const OnlineUI = (() => {
               ${EXPR_LIST.map(ex => `<span class="char-expr-mini">${ArtSVG.character(ch.id, ex, o?.tone ? { tone: o.tone } : null)}</span>`).join('')}
             </div>
             <div class="cc-desc"><b>${ch.talentName}</b>：${ch.talentDesc}</div>
-            ${used ? '<div class="cc-cost" style="background:#ddd;">已被選走</div>' : ''}
+            ${used ? `<div class="cc-cost" style="background:#dc2626;color:#fff;font-weight:900;">🔒 ${esc(owner)}</div>` : ''}
           </div>`;
         }).join('')}
       </div>`,
       onMount: (bd, fin) => {
         bd.querySelectorAll('[data-lcid]').forEach(el => el.addEventListener('click', () => {
-          if (el.classList.contains('disabled')) return;
+          if (el.classList.contains('disabled')) {
+            Game.toast('🚫 該角色已被其他玩家選走，請選擇其他角色！');
+            return;
+          }
           AudioFX.play.click();
           onPicked(el.dataset.lcid);
           fin(el.dataset.lcid);

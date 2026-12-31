@@ -1051,8 +1051,11 @@ body.net2p-guest #btn-save-mgr {
       <button id="btn-net-create" class="net-cta" type="button">🚀 建立 1P 雙打房間（產生 6 碼房號＋QR Code）</button>
 
       <div id="net-host-card" class="net-room-card">
-        <div style="font-size:12px;color:#93c5fd;text-align:center;">把這組 6 碼房號、連結或 QR Code 傳給 2P 好友：</div>
+        <div style="font-size:12px;color:#93c5fd;text-align:center;">把這組 6 碼房號、一鍵邀請連結或 QR Code 傳給 2P 好友：</div>
         <div id="net-host-code" class="net-code-big">------</div>
+        <div style="margin:6px 0 8px;">
+          <input id="net-host-invite-url" class="net-input" type="text" readonly placeholder="建立房間後自動產生一鍵邀請網址" style="width:100%;font-size:11.5px;color:#7dd3fc;font-family:ui-monospace,monospace;text-align:left;padding:6px 8px;">
+        </div>
         <div class="net-qr-box">
           <div id="net-host-qr" class="net-qr-frame"></div>
           <div style="display:flex;flex-direction:column;gap:7px;min-width:165px;">
@@ -1075,7 +1078,7 @@ body.net2p-guest #btn-save-mgr {
         輸入房主的 6 碼房號即可秒連！<strong>免載入模擬器</strong>，直接用您的<strong>鍵盤、USB/藍牙手把、或手機觸控搖桿</strong>操作 <strong>2P 藍龍</strong>（按 <kbd>5</kbd>/投幣 與 <kbd>1</kbd>/開始 立即參戰）！
       </div>
       <div class="net-field-row">
-        <input id="net-join-code" class="net-input code-input" type="text" maxlength="8" placeholder="例如 S4K9M2">
+        <input id="net-join-code" class="net-input code-input" type="text" maxlength="240" placeholder="輸入 6 碼房號或貼上邀請連結（如 S4K9M2）">
       </div>
       <button id="btn-net-join" class="net-cta blue" type="button">⚡ 加入 2P 雙打（化身藍龍參戰）</button>
       <div id="net-guest-card" class="net-room-card">
@@ -3912,6 +3915,8 @@ const SDPCodec = (() => {
 
       hostCodeEl.textContent = roomCode;
       const inviteUrl = buildInviteUrl(roomCode);
+      const hostInvUrlEl = document.getElementById("net-host-invite-url");
+      if (hostInvUrlEl) hostInvUrlEl.value = inviteUrl;
       hostQrEl.innerHTML = QRCodeSVG.toSVG(inviteUrl, 138, "#0f172a", "#ffffff");
       hostCard.classList.add("show");
       appendChat({ sys: true, text: `🟢 已開啟雙打房間 ${roomCode}（${BROKERS[brokerCode].name}），等待 2P 好友加入！` });
@@ -4130,10 +4135,11 @@ const SDPCodec = (() => {
 
     // ===== 2P Guest: Auto Join via 6-Char Room Code =====
     async function joinAutoRoom(codeRaw) {
-      const clean = String(codeRaw || "").trim().toUpperCase().replace(/[^A-Z0-9]/g, "");
+      const clean = parseRoomCode(codeRaw);
       if (clean.length !== 6 || !BROKERS[clean[0]]) {
-        throw new Error("請輸入正確的 6 碼房號（例如 S4K9M2）！");
+        throw new Error("請輸入正確的 6 碼房號或貼上完整邀請連結（例如 S4K9M2）！");
       }
+      if (joinCodeInput) joinCodeInput.value = clean;
       saveMyName(getMyName("2P 藍龍"));
       cleanupAll(true);
       role = "guest";
@@ -4316,15 +4322,33 @@ const SDPCodec = (() => {
       syncTopbarUI();
     }
 
+    const PUBLIC_GAME_URL = "https://bz-rex.github.io/nexus-arcade/Bubble_Bobble_Offline.html";
+
+    function parseRoomCode(raw) {
+      let s = String(raw || "").trim();
+      if (!s) return "";
+      try {
+        if (/^https?:\/\//i.test(s) || s.includes("room=")) {
+          const m = s.match(/[?#&]room=([^&#]+)/i);
+          if (m) s = decodeURIComponent(m[1]);
+        }
+      } catch (e) {}
+      return s.trim().toUpperCase().replace(/[^A-Z0-9]/g, "").slice(0, 6);
+    }
+
     function buildInviteUrl(code) {
+      const clean = parseRoomCode(code);
+      if (!clean) return "";
       try {
         if (location.protocol === "http:" || location.protocol === "https:") {
           const u = new URL(location.href);
-          u.searchParams.set("room", code);
+          u.search = "";
+          u.hash = "";
+          u.searchParams.set("room", clean);
           return u.toString();
         }
       } catch (e) {}
-      return code;
+      return `${PUBLIC_GAME_URL}?room=${encodeURIComponent(clean)}`;
     }
 
     // ===== UI Bindings =====
@@ -4395,8 +4419,10 @@ const SDPCodec = (() => {
       if (roomCode) copyText(roomCode, `已複製房號：${roomCode}`);
     });
     document.getElementById("btn-net-copy-link").addEventListener("click", () => {
-      if (roomCode) copyText(buildInviteUrl(roomCode), "已複製雙打邀請連結！");
+      if (roomCode) copyText(buildInviteUrl(roomCode), "🔗 已複製雙打邀請連結！傳給好友點開即可一鍵直連！");
     });
+    const hostInviteUrlInput = document.getElementById("net-host-invite-url");
+    if (hostInviteUrlInput) hostInviteUrlInput.addEventListener("focus", () => hostInviteUrlInput.select());
     document.getElementById("btn-net-leave-host").addEventListener("click", () => cleanupAll(false));
     document.getElementById("btn-net-leave-guest").addEventListener("click", () => cleanupAll(false));
 
@@ -4466,17 +4492,43 @@ const SDPCodec = (() => {
       if (role !== "offline") cleanupAll(true);
     });
 
-    // Auto-fill ?room=XXXXXX invite URL (only opens modal when query param is explicitly present!)
+    // Auto-fill & one-click auto-join ?room=XXXXXX invite URL (0 external reqs when absent!)
     try {
       const sp = new URLSearchParams(location.search);
-      const urlRoom = (sp.get("room") || "").trim().toUpperCase().replace(/[^A-Z0-9]/g, "");
+      let rawRoom = sp.get("room") || "";
+      if (!rawRoom && location.hash) {
+        const hm = location.hash.match(/room=([^&]+)/i);
+        if (hm) rawRoom = decodeURIComponent(hm[1]);
+      }
+      const urlRoom = parseRoomCode(rawRoom);
       if (urlRoom.length === 6 && BROKERS[urlRoom[0]]) {
         joinCodeInput.value = urlRoom;
-        setTimeout(() => openNetModal("guest"), 200);
+        setTimeout(() => {
+          openNetModal("guest");
+          setStatus(`🔗 偵測到好友雙打邀請連結（${urlRoom}），正在一鍵自動連線...`);
+          showToast(`🔗 偵測到好友雙打房號 ${urlRoom}，正在自動連線...`, 3000);
+          joinAutoRoom(urlRoom).catch((e) => {
+            setStatus(`⚠ 自動連線失敗（${(e && e.message) || "請檢查網路"}），確認後可點「加入 2P 雙打」重試`);
+          });
+        }, 220);
       }
     } catch (e) {}
 
     return {
+      buildInviteUrl,
+      parseRoomCode,
+      previewHostRoom: (code) => {
+        const clean = parseRoomCode(code);
+        if (!clean) return "";
+        roomCode = clean;
+        const url = buildInviteUrl(clean);
+        hostCodeEl.textContent = clean;
+        const inp = document.getElementById("net-host-invite-url");
+        if (inp) inp.value = url;
+        hostQrEl.innerHTML = QRCodeSVG.toSVG(url, 138, "#0f172a", "#ffffff");
+        hostCard.classList.add("show");
+        return url;
+      },
       getRole: () => role,
       getTransport: () => transport,
       getRoomCode: () => roomCode,
