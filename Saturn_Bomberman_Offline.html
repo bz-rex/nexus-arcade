@@ -75,6 +75,49 @@ html, body {
   align-items: center; justify-content: center; margin-left: 2px;
 }
 
+/* Hands-Free WebRTC Voice Button & Panel */
+@keyframes voiceInvitePulse {
+  0%, 100% { box-shadow: 0 0 6px #34d399, 0 0 14px rgba(52, 211, 153, 0.7); border-color: #34d399; background: #065f46; color: #ecfdf5; }
+  50% { box-shadow: 0 0 16px #6ee7b7, 0 0 26px rgba(16, 185, 129, 0.95); border-color: #fff; background: #059669; color: #fff; }
+}
+#btn-voice.voice-invite-glow { animation: voiceInvitePulse 1.05s ease-in-out infinite; }
+#btn-voice.voice-on { background: linear-gradient(180deg, #16a34a 0%, #15803d 100%); border-color: #4ade80; color: #fff; }
+#btn-voice.voice-muted { background: linear-gradient(180deg, #dc2626 0%, #991b1b 100%); border-color: #f87171; color: #fff; }
+#btn-voice.voice-listen { background: linear-gradient(180deg, #0284c7 0%, #0369a1 100%); border-color: #7dd3fc; color: #fff; }
+#btn-voice.voice-speaking-me { box-shadow: 0 0 12px #4ade80, 0 0 22px rgba(74, 222, 128, 0.85); border-color: #bbf7d0; }
+#voice-dot {
+  display: none; width: 8px; height: 8px; border-radius: 50%; background: #38bdf8;
+  box-shadow: 0 0 8px #7dd3fc; margin-left: 2px; flex-shrink: 0;
+}
+#btn-voice.voice-speaking-peer #voice-dot { display: inline-block; background: #4ade80; box-shadow: 0 0 10px #4ade80; }
+#voice-panel {
+  padding: 8px 10px; background: rgba(15, 23, 42, 0.92);
+  border-bottom: 1px solid #2c3e6b; flex-shrink: 0;
+}
+.vp-head { display: flex; align-items: center; justify-content: space-between; gap: 6px; margin-bottom: 6px; font-size: 11.5px; font-weight: 800; }
+.vp-pill { padding: 2px 7px; border-radius: 999px; font-size: 10.5px; font-weight: 900; background: #1e293b; color: #94a3b8; border: 1px solid #334155; }
+.vp-pill.on { background: rgba(22,163,74,0.28); color: #86efac; border-color: #4ade80; }
+.vp-pill.muted { background: rgba(220,38,38,0.28); color: #fca5a5; border-color: #f87171; }
+.vp-pill.listen { background: rgba(2,132,199,0.28); color: #7dd3fc; border-color: #38bdf8; }
+.vp-actions { display: flex; gap: 5px; flex-wrap: wrap; margin-bottom: 6px; }
+.vp-actions .tb-btn { flex: 1; justify-content: center; height: 28px; font-size: 11.5px; padding: 0 6px; }
+#voice-meter-wrap {
+  position: relative; height: 7px; border-radius: 999px; background: #0f172a;
+  border: 1px solid #334155; overflow: hidden; margin-bottom: 6px; display: none;
+}
+#voice-meter-fill { height: 100%; width: 0%; background: linear-gradient(90deg, #22c55e, #fde047); transition: width 0.05s linear; }
+#voice-meter-gate { position: absolute; top: 0; bottom: 0; width: 2px; background: rgba(248, 113, 113, 0.9); left: 22%; pointer-events: none; }
+.vp-opts { display: flex; flex-direction: column; gap: 4px; font-size: 11px; color: #cbd5e1; }
+.vp-opt-row { display: flex; align-items: center; justify-content: space-between; gap: 6px; }
+.vp-opt-row label { display: inline-flex; align-items: center; gap: 4px; cursor: pointer; }
+.vp-peer-talk { display: none; font-size: 11px; font-weight: 900; color: #4ade80; margin-bottom: 5px; }
+.vp-peer-talk.show { display: block; }
+#online-voice-bar {
+  background: rgba(6, 78, 59, 0.28); border: 1px solid #10b981; border-radius: 10px;
+  padding: 8px 10px; margin-bottom: 8px;
+  display: flex; align-items: center; justify-content: space-between; gap: 8px; flex-wrap: wrap;
+}
+
 #hud-bar {
   min-height: 30px; flex-shrink: 0;
   background: rgba(9, 14, 30, 0.9); border-bottom: 1px solid rgba(56, 189, 248, 0.22);
@@ -305,8 +348,8 @@ html, body {
 }
 @media (max-width: 560px) {
   .tb-btn .lbl-long { display: none; }
-  .tb-btn { padding: 0 6.5px; }
-  .toolbar { gap: 3.5px; }
+  .tb-btn { padding: 0 5.5px; }
+  .toolbar { gap: 3px; }
   .brand-title { display: none; }
   .wasm-badge { font-size: 9px; padding: 1px 5px; }
   .cta-stack { grid-template-columns: 1fr; }
@@ -326,6 +369,7 @@ html, body {
       <button id="btn-home" class="tb-btn" type="button">🏠<span class="lbl-long"> 主選單</span></button>
       <button id="btn-guide" class="tb-btn" type="button">📖<span class="lbl-long"> 玩法</span></button>
       <button id="btn-online-tb" class="tb-btn tb-btn-online" type="button">🌐<span class="lbl-long"> 連線</span></button>
+      <button id="btn-voice" class="tb-btn" type="button" title="WebRTC 免手按語音對話（通話中按 M 或點擊快速靜音）">🎤<span class="lbl-long"> 語音</span><span id="voice-dot"></span></button>
       <button id="btn-chat" class="tb-btn" type="button">💬<span class="lbl-long"> 聊天室</span><span id="chat-badge">0</span></button>
       <button id="btn-settings" class="tb-btn" type="button">⚙<span class="lbl-long"> 改鍵</span></button>
       <button id="btn-mute" class="tb-btn" type="button">🔊</button>
@@ -447,9 +491,40 @@ html, body {
 <!-- Interactive Chat Drawer -->
 <aside id="chat-drawer">
   <div class="chat-head">
-    <span>💬 即時互動聊天室</span>
+    <span>💬 即時互動聊天室＆語音</span>
     <button id="btn-chat-close" class="tb-btn" type="button">✕</button>
   </div>
+  <div id="voice-panel">
+    <div class="vp-head">
+      <span style="color:#7dd3fc;">🎙 免手按語音通話</span>
+      <span id="vp-status-pill" class="vp-pill">未開啟</span>
+    </div>
+    <div id="vp-peer-talk" class="vp-peer-talk">🟢 好友正在說話中...</div>
+    <div id="vp-actions-idle" class="vp-actions">
+      <button id="btn-v-start-mic" class="tb-btn" style="background:linear-gradient(180deg,#16a34a,#15803d);border-color:#4ade80;" type="button">🎤 開啟自由開麥</button>
+      <button id="btn-v-start-listen" class="tb-btn tb-btn-online" type="button">🎧 只聽不講</button>
+    </div>
+    <div id="vp-actions-active" class="vp-actions" style="display:none;">
+      <button id="btn-v-toggle-mute" class="tb-btn" type="button">🔇 靜音 (M)</button>
+      <button id="btn-v-upgrade-mic" class="tb-btn" style="display:none;background:linear-gradient(180deg,#16a34a,#15803d);border-color:#4ade80;" type="button">🎤 改開麥克風</button>
+      <button id="btn-v-hangup" class="tb-btn" style="background:#7f1d1d;border-color:#f87171;" type="button">📴 掛斷</button>
+    </div>
+    <div id="voice-meter-wrap" title="麥克風即時音量（超過紅線自動發話）">
+      <div id="voice-meter-fill"></div>
+      <div id="voice-meter-gate"></div>
+    </div>
+    <div class="vp-opts">
+      <div class="vp-opt-row">
+        <label><input id="chk-v-vad" type="checkbox" checked> 聲控降噪（過濾鍵盤聲）</label>
+        <label><input id="chk-v-duck" type="checkbox" checked> 講話降 BGM</label>
+      </div>
+      <div class="vp-opt-row">
+        <span>🔊 對方語音音量</span>
+        <input id="rng-v-vol" type="range" min="0" max="100" value="90" style="width:120px;">
+      </div>
+    </div>
+  </div>
+  <audio id="remote-voice-audio" autoplay playsinline style="display:none;"></audio>
   <div id="chat-log"></div>
   <div class="chat-emotes">
     <button class="emote-btn" type="button">💣 小心炸彈!</button>
@@ -519,7 +594,14 @@ html, body {
       <span>競技場地圖</span>
       <select id="online-map"><option value="0">經典草地</option><option value="1">輸送帶工廠</option><option value="2">傳送門迷宮</option><option value="3">冰晶滑道</option><option value="4">恐龍蛋樂園</option></select>
     </div>
-    <button id="btn-online-start" class="cta-btn cta-battle" style="width:100%; margin-top:8px;" type="button" disabled>🚀 開始連線大亂鬥（連線後啟用）</button>
+    <div id="online-voice-bar">
+      <div style="font-size:12px; color:#a7f3d0; font-weight:800;">🎙 免手按語音：<span id="online-voice-status" style="color:#fde047;">未開啟（對戰中免手按，按 M 一鍵靜音）</span></div>
+      <div style="display:flex; gap:5px;">
+        <button id="btn-ov-mic" class="tb-btn" style="background:linear-gradient(180deg,#16a34a,#15803d);border-color:#4ade80;" type="button">🎤 開啟語音</button>
+        <button id="btn-ov-listen" class="tb-btn tb-btn-online" type="button">🎧 只聽</button>
+      </div>
+    </div>
+    <button id="btn-online-start" class="cta-btn cta-battle" style="width:100%; margin-top:4px;" type="button" disabled>🚀 開始連線大亂鬥（連線後啟用）</button>
   </div>
 </div>
 
@@ -790,7 +872,11 @@ const DEFAULT_SAVE = {
   p1Color: 0,
   p2Name: "",
   p2Color: 1,
-  showTouch: "auto"
+  showTouch: "auto",
+  voiceVol: 90,
+  voiceVad: true,
+  voiceVadSens: 22,
+  voiceDuck: true
 };
 function getSafeNick(raw, fallback = "1P") {
   const s = String(raw || "").replace(/[\r\n\t]+/g, " ").trim().slice(0, 10);
@@ -840,6 +926,18 @@ const Sound = {
   bgmEl: null,
   bgmKey: "",
   unlocked: false,
+  voiceDucked: false,
+  calcBgmVol() {
+    if (saveData.muted) return 0;
+    const base = Math.max(0, Math.min(1, saveData.bgmVol / 100));
+    return (this.voiceDucked && saveData.voiceDuck) ? base * 0.35 : base;
+  },
+  setVoiceDuck(flag) {
+    const next = !!flag;
+    if (this.voiceDucked === next) return;
+    this.voiceDucked = next;
+    this.applyVol();
+  },
   unlock() {
     if (!this.ctx) {
       const AC = window.AudioContext || window.webkitAudioContext;
@@ -857,7 +955,7 @@ const Sound = {
     try {
       const a = new Audio(uri);
       a.loop = loop;
-      a.volume = saveData.muted ? 0 : Math.max(0, Math.min(1, saveData.bgmVol / 100));
+      a.volume = this.calcBgmVol();
       this.bgmEl = a;
       this.bgmKey = key;
       a.play().catch(() => {});
@@ -868,7 +966,7 @@ const Sound = {
     this.bgmEl = null; this.bgmKey = "";
   },
   applyVol() {
-    if (this.bgmEl) this.bgmEl.volume = saveData.muted ? 0 : Math.max(0, Math.min(1, saveData.bgmVol / 100));
+    if (this.bgmEl) this.bgmEl.volume = this.calcBgmVol();
   },
   playClip(key) {
     if (!this.unlocked || saveData.muted || saveData.sfxVol <= 0) return;
@@ -2380,6 +2478,11 @@ const Input = {
         }
         return;
       }
+      if (e.code === "KeyM" && typeof Voice !== "undefined" && Voice.active && Voice.mode === "mic") {
+        e.preventDefault();
+        Voice.toggleMute();
+        return;
+      }
       this.keys.add(e.code);
     });
     window.addEventListener("keyup", (e) => this.keys.delete(e.code));
@@ -2642,6 +2745,8 @@ const Net = {
       };
       UI.closeModal("modal-online");
       Game.startBattleRound(!!msg.resetSeries, msg.seed >>> 0, this.lastNetProfiles);
+    } else if (msg.t === "v_req" || msg.t === "v_ready" || msg.t === "v_offer" || msg.t === "v_answer" || msg.t === "v_ice" || msg.t === "v_hangup" || msg.t === "v_mute") {
+      if (typeof Voice !== "undefined") Voice.handleSignal(msg);
     }
   },
 
@@ -2820,7 +2925,7 @@ const Net = {
           Chat.push("系統", "🎉 連線好友已加入房間！", false);
         });
         conn.on("data", (d) => this.handleIncoming(d));
-        conn.on("close", () => { this.connected = false; this.peerProfile = null; UI.syncProfileInputs(); this.setStatus("⚠ 好友已斷線"); });
+        conn.on("close", () => { this.connected = false; this.peerProfile = null; if (typeof Voice !== "undefined") Voice.stop(false); UI.syncProfileInputs(); this.setStatus("⚠ 好友已斷線"); });
       });
       this.peer.on("error", (err) => this.setStatus("⚠ " + (err.message || err)));
     } catch (e) {
@@ -2850,7 +2955,7 @@ const Net = {
           Chat.push("系統", `🎉 已成功加入房間 ${code}！`, false);
         });
         conn.on("data", (d) => this.handleIncoming(d));
-        conn.on("close", () => { this.connected = false; this.peerProfile = null; UI.syncProfileInputs(); this.setStatus("⚠ 與房主斷線"); });
+        conn.on("close", () => { this.connected = false; this.peerProfile = null; if (typeof Voice !== "undefined") Voice.stop(false); UI.syncProfileInputs(); this.setStatus("⚠ 與房主斷線"); });
         conn.on("error", (err) => this.setStatus("⚠ 連線異常：" + (err.message || err)));
       });
       this.peer.on("error", (err) => {
@@ -2913,7 +3018,7 @@ const Net = {
       Chat.push("系統", "🟢 WebRTC P2P 直連已建立！", false);
     };
     dc.onmessage = (e) => this.handleIncoming(e.data);
-    dc.onclose = () => { this.connected = false; this.peerProfile = null; UI.syncProfileInputs(); this.setStatus("⚠ P2P 連線已關閉"); };
+    dc.onclose = () => { this.connected = false; this.peerProfile = null; if (typeof Voice !== "undefined") Voice.stop(false); UI.syncProfileInputs(); this.setStatus("⚠ P2P 連線已關閉"); };
   },
 
   waitIce(pc) {
@@ -2960,9 +3065,535 @@ const Net = {
     this.role = "NONE";
     this.roomCode = "";
     this.updateInviteUI("");
+    if (typeof Voice !== "undefined") Voice.stop(false);
     if (typeof UI !== "undefined" && UI.syncProfileInputs) UI.syncProfileInputs();
     const btn = document.getElementById("btn-online-start");
     if (btn) btn.disabled = true;
+  }
+};
+
+// ===== Hands-Free WebRTC Voice Chat (Open Mic + VAD Noise Gate + Toggle Mute + Listen-Only + Auto-Ducking) =====
+const Voice = {
+  active: false,
+  mode: "off",        // "off" | "mic" | "listen"
+  muted: false,
+  connState: "idle",  // "idle" | "waiting" | "connecting" | "connected" | "failed"
+  peerWantsVoice: false,
+  peerInvited: false,
+  pc: null,
+  pendingIce: [],
+  rawMicStream: null,
+  sendStream: null,
+  audioCtx: null,
+  micSrc: null,
+  micAnalyser: null,
+  gateGain: null,
+  destNode: null,
+  remoteStream: null,
+  remSrc: null,
+  remAnalyser: null,
+  meterTimer: null,
+  vadHoldUntil: 0,
+  duckHoldUntil: 0,
+  localSpeaking: false,
+  remoteSpeaking: false,
+
+  ensureAudioCtx() {
+    if (!this.audioCtx) {
+      const AC = window.AudioContext || window.webkitAudioContext;
+      if (AC) this.audioCtx = new AC();
+    }
+    if (this.audioCtx && this.audioCtx.state === "suspended") {
+      this.audioCtx.resume().catch(() => {});
+    }
+    return this.audioCtx;
+  },
+
+  async start(mode = "mic") {
+    Sound.unlock();
+    if (!Net.connected) {
+      UI.toast("請先透過「🌐 連線」與好友建立房間，即可開啟免手按語音！", 2600);
+      UI.openModal("modal-online");
+      return false;
+    }
+    const wantMic = (mode === "mic");
+    this.peerInvited = false;
+
+    if (wantMic) {
+      if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
+        UI.toast("⚠ 瀏覽器需在 HTTPS 網址（GitHub Pages）才能開啟麥克風，你可以改點「🎧 只聽不講」！", 3800);
+        return false;
+      }
+      try {
+        this.stopMicOnly();
+        const stream = await navigator.mediaDevices.getUserMedia({
+          audio: {
+            echoCancellation: true,
+            noiseSuppression: true,
+            autoGainControl: true
+          },
+          video: false
+        });
+        this.rawMicStream = stream;
+        this.buildMicPipeline(stream);
+        this.mode = "mic";
+        this.muted = false;
+      } catch (err) {
+        const msg = (err && err.name === "NotAllowedError")
+          ? "⚠ 麥克風權限被拒絕！你可以改點「🎧 只聽不講」收聽好友語音"
+          : (err && err.name === "NotFoundError")
+            ? "⚠ 偵測不到麥克風裝置！你可以改點「🎧 只聽不講」收聽好友語音"
+            : ("⚠ 無法啟用麥克風：" + ((err && err.message) || err));
+        UI.toast(msg, 3600);
+        return false;
+      }
+    } else {
+      this.stopMicOnly();
+      this.mode = "listen";
+      this.muted = true;
+    }
+
+    this.active = true;
+    this.connState = this.peerWantsVoice ? "connecting" : "waiting";
+    this.startAudioLoop();
+    this.applyRemoteAudioVol();
+    this.syncUI();
+
+    const myName = Net.getMyProfile().name;
+    Net.sendMsg({ t: "v_req", mode: this.mode, from: myName });
+
+    if (this.peerWantsVoice) {
+      if (Net.role === "HOST") {
+        await this.startNegotiationAsHost();
+      } else {
+        Net.sendMsg({ t: "v_ready", mode: this.mode });
+      }
+    } else {
+      UI.toast(this.mode === "mic"
+        ? "🎤 已開啟自由開麥（雙手免按・按 M 靜音），已通知好友加入語音！"
+        : "🎧 已開啟只聽模式，已通知好友開啟語音通話！", 2800);
+    }
+    return true;
+  },
+
+  buildMicPipeline(rawStream) {
+    this.sendStream = rawStream;
+    try {
+      const ctx = this.ensureAudioCtx();
+      if (!ctx || typeof ctx.createMediaStreamDestination !== "function") return;
+      this.micSrc = ctx.createMediaStreamSource(rawStream);
+      this.micAnalyser = ctx.createAnalyser();
+      this.micAnalyser.fftSize = 256;
+      this.gateGain = ctx.createGain();
+      this.gateGain.gain.value = saveData.voiceVad ? 0.0 : 1.0;
+      this.destNode = ctx.createMediaStreamDestination();
+      this.micSrc.connect(this.micAnalyser);
+      this.micAnalyser.connect(this.gateGain);
+      this.gateGain.connect(this.destNode);
+      if (this.destNode.stream && this.destNode.stream.getAudioTracks().length > 0) {
+        this.sendStream = this.destNode.stream;
+      }
+    } catch (e) {
+      this.sendStream = rawStream;
+    }
+  },
+
+  closePCOnly() {
+    if (this.pc) {
+      try { this.pc.ontrack = null; this.pc.onicecandidate = null; this.pc.onconnectionstatechange = null; this.pc.close(); } catch (e) {}
+      this.pc = null;
+    }
+    this.pendingIce = [];
+    this.clearRemoteAudio();
+  },
+
+  clearRemoteAudio() {
+    this.remoteSpeaking = false;
+    Sound.setVoiceDuck(false);
+    try { if (this.remSrc) this.remSrc.disconnect(); } catch (e) {}
+    this.remSrc = null;
+    this.remAnalyser = null;
+    this.remoteStream = null;
+    const el = document.getElementById("remote-voice-audio");
+    if (el) { try { el.pause(); el.srcObject = null; } catch (e) {} }
+  },
+
+  stopMicOnly() {
+    this.localSpeaking = false;
+    try { if (this.micSrc) this.micSrc.disconnect(); } catch (e) {}
+    try { if (this.gateGain) this.gateGain.disconnect(); } catch (e) {}
+    this.micSrc = this.micAnalyser = this.gateGain = this.destNode = null;
+    if (this.rawMicStream) {
+      try { this.rawMicStream.getTracks().forEach(t => t.stop()); } catch (e) {}
+      this.rawMicStream = null;
+    }
+    this.sendStream = null;
+  },
+
+  stop(notifyPeer = true) {
+    const wasActive = this.active;
+    this.active = false;
+    this.mode = "off";
+    this.muted = false;
+    this.connState = "idle";
+    this.peerInvited = false;
+    if (!Net.connected) this.peerWantsVoice = false;
+    if (this.meterTimer) { clearInterval(this.meterTimer); this.meterTimer = null; }
+    this.closePCOnly();
+    this.stopMicOnly();
+    Sound.setVoiceDuck(false);
+    if (notifyPeer && wasActive && Net.connected) {
+      Net.sendMsg({ t: "v_hangup" });
+    }
+    this.syncUI();
+  },
+
+  toggleMute() {
+    if (!this.active) return;
+    if (this.mode !== "mic") {
+      this.start("mic");
+      return;
+    }
+    this.muted = !this.muted;
+    if (this.gateGain && this.audioCtx) {
+      this.gateGain.gain.setTargetAtTime(this.muted ? 0.0 : (saveData.voiceVad ? 0.0 : 1.0), this.audioCtx.currentTime, 0.015);
+    } else if (this.rawMicStream) {
+      this.rawMicStream.getAudioTracks().forEach(t => { t.enabled = !this.muted; });
+    }
+    if (this.muted) this.localSpeaking = false;
+    Net.sendMsg({ t: "v_mute", muted: this.muted });
+    UI.toast(this.muted ? "🔇 麥克風已靜音（按 M 或點🎤恢復）" : "🎤 麥克風已開啟（自由開麥）", 1500);
+    this.syncUI();
+  },
+
+  createVoicePC() {
+    this.closePCOnly();
+    const pc = new RTCPeerConnection({ iceServers: Net.iceServers });
+    this.pc = pc;
+    this.pendingIce = [];
+
+    if (this.mode === "mic" && this.sendStream) {
+      this.sendStream.getAudioTracks().forEach(tr => pc.addTrack(tr, this.sendStream));
+    } else {
+      try { pc.addTransceiver("audio", { direction: "recvonly" }); } catch (e) {}
+    }
+
+    pc.onicecandidate = (ev) => {
+      if (ev.candidate) {
+        Net.sendMsg({ t: "v_ice", cand: ev.candidate.toJSON ? ev.candidate.toJSON() : ev.candidate });
+      }
+    };
+    pc.ontrack = (ev) => {
+      const stream = (ev.streams && ev.streams[0]) || new MediaStream([ev.track]);
+      this.attachRemoteStream(stream);
+    };
+    pc.onconnectionstatechange = () => {
+      if (this.pc !== pc) return;
+      const st = pc.connectionState;
+      if (st === "connected") {
+        this.connState = "connected";
+        UI.toast("🟢 語音通話已接通！雙手免按直接對話（按 M 靜音）", 2600);
+        this.syncUI();
+      } else if (st === "failed") {
+        this.connState = "failed";
+        UI.toast("⚠ 語音 P2P 遭嚴格防火牆阻擋（文字聊天與遊戲仍可正常遊玩）", 3600);
+        this.syncUI();
+      } else if (st === "disconnected" || st === "closed") {
+        if (this.active) { this.connState = "waiting"; this.syncUI(); }
+      }
+    };
+    return pc;
+  },
+
+  attachRemoteStream(stream) {
+    this.remoteStream = stream;
+    const el = document.getElementById("remote-voice-audio");
+    if (el) {
+      el.srcObject = stream;
+      el.volume = Math.max(0, Math.min(1, (saveData.voiceVol ?? 90) / 100));
+      el.play().catch(() => {});
+    }
+    try {
+      const ctx = this.ensureAudioCtx();
+      if (ctx) {
+        if (this.remSrc) { try { this.remSrc.disconnect(); } catch (e) {} }
+        this.remSrc = ctx.createMediaStreamSource(stream);
+        this.remAnalyser = ctx.createAnalyser();
+        this.remAnalyser.fftSize = 256;
+        this.remSrc.connect(this.remAnalyser);
+      }
+    } catch (e) {}
+  },
+
+  applyRemoteAudioVol() {
+    const el = document.getElementById("remote-voice-audio");
+    if (el) el.volume = Math.max(0, Math.min(1, (saveData.voiceVol ?? 90) / 100));
+  },
+
+  async startNegotiationAsHost() {
+    if (!this.active || Net.role !== "HOST") return;
+    try {
+      this.connState = "connecting";
+      this.syncUI();
+      const pc = this.createVoicePC();
+      const offer = await pc.createOffer({ offerToReceiveAudio: true });
+      await pc.setLocalDescription(offer);
+      Net.sendMsg({ t: "v_offer", sdp: pc.localDescription });
+    } catch (e) {
+      this.connState = "failed";
+      this.syncUI();
+    }
+  },
+
+  async handleSignal(msg) {
+    if (!msg || !msg.t) return;
+    if (msg.t === "v_req") {
+      this.peerWantsVoice = true;
+      if (this.active) {
+        if (Net.role === "HOST") await this.startNegotiationAsHost();
+        else Net.sendMsg({ t: "v_ready", mode: this.mode });
+      } else {
+        this.peerInvited = true;
+        this.syncUI();
+        const who = msg.from || (Net.peerProfile ? Net.peerProfile.name : "好友");
+        UI.toast(`🎤 ${who} 開啟了語音通話！點頂部「🎤 語音」加入通話或只聽不講`, 4200);
+        Chat.push("系統", `🎤 ${who} 已開啟語音通話，點擊上方「🎤 開啟自由開麥」或「🎧 只聽不講」即可即時對話！`, false);
+      }
+      return;
+    }
+    if (msg.t === "v_ready") {
+      this.peerWantsVoice = true;
+      if (this.active && Net.role === "HOST") {
+        await this.startNegotiationAsHost();
+      }
+      return;
+    }
+    if (msg.t === "v_offer" && msg.sdp) {
+      this.peerWantsVoice = true;
+      if (!this.active) return;
+      try {
+        this.connState = "connecting";
+        this.syncUI();
+        const pc = this.createVoicePC();
+        await pc.setRemoteDescription(new RTCSessionDescription(msg.sdp));
+        for (const c of this.pendingIce) {
+          try { await pc.addIceCandidate(new RTCIceCandidate(c)); } catch (e) {}
+        }
+        this.pendingIce = [];
+        const ans = await pc.createAnswer();
+        await pc.setLocalDescription(ans);
+        Net.sendMsg({ t: "v_answer", sdp: pc.localDescription });
+      } catch (e) {
+        this.connState = "failed";
+        this.syncUI();
+      }
+      return;
+    }
+    if (msg.t === "v_answer" && msg.sdp && this.pc) {
+      try {
+        await this.pc.setRemoteDescription(new RTCSessionDescription(msg.sdp));
+        for (const c of this.pendingIce) {
+          try { await this.pc.addIceCandidate(new RTCIceCandidate(c)); } catch (e) {}
+        }
+        this.pendingIce = [];
+      } catch (e) {}
+      return;
+    }
+    if (msg.t === "v_ice" && msg.cand) {
+      if (this.pc && this.pc.remoteDescription) {
+        this.pc.addIceCandidate(new RTCIceCandidate(msg.cand)).catch(() => {});
+      } else {
+        this.pendingIce.push(msg.cand);
+      }
+      return;
+    }
+    if (msg.t === "v_hangup") {
+      this.peerWantsVoice = false;
+      this.peerInvited = false;
+      this.closePCOnly();
+      if (this.active) {
+        this.connState = "waiting";
+        UI.toast("📴 好友已關閉語音通話", 2200);
+      }
+      this.syncUI();
+    }
+  },
+
+  computeRms(analyser) {
+    if (!analyser) return 0;
+    const arr = new Uint8Array(analyser.fftSize);
+    analyser.getByteTimeDomainData(arr);
+    let sum = 0;
+    for (let i = 0; i < arr.length; i++) {
+      const v = (arr[i] - 128) / 128;
+      sum += v * v;
+    }
+    return Math.sqrt(sum / arr.length);
+  },
+
+  startAudioLoop() {
+    if (this.meterTimer) return;
+    this.meterTimer = setInterval(() => {
+      if (!this.active) return;
+      const now = performance.now();
+      let changed = false;
+
+      // 1. Local mic VAD gate & meter
+      if (this.mode === "mic" && this.micAnalyser) {
+        const rms = this.computeRms(this.micAnalyser);
+        const fill = document.getElementById("voice-meter-fill");
+        if (fill) fill.style.width = `${Math.min(100, Math.round(rms * 420))}%`;
+        let spk = false;
+        if (this.muted) {
+          if (this.gateGain && this.audioCtx) this.gateGain.gain.setTargetAtTime(0.0, this.audioCtx.currentTime, 0.015);
+          spk = false;
+        } else if (!saveData.voiceVad) {
+          if (this.gateGain && this.audioCtx) this.gateGain.gain.setTargetAtTime(1.0, this.audioCtx.currentTime, 0.015);
+          spk = rms >= 0.015;
+        } else {
+          const thresh = (saveData.voiceVadSens || 22) / 1000;
+          if (rms >= thresh) {
+            this.vadHoldUntil = now + 520;
+            spk = true;
+            if (this.gateGain && this.audioCtx) this.gateGain.gain.setTargetAtTime(1.0, this.audioCtx.currentTime, 0.012);
+          } else if (now <= this.vadHoldUntil) {
+            spk = true;
+          } else {
+            spk = false;
+            if (this.gateGain && this.audioCtx) this.gateGain.gain.setTargetAtTime(0.0, this.audioCtx.currentTime, 0.06);
+          }
+        }
+        if (spk !== this.localSpeaking) { this.localSpeaking = spk; changed = true; }
+      }
+
+      // 2. Remote speaking indicator & BGM Auto-Ducking
+      if (this.remAnalyser) {
+        const rRms = this.computeRms(this.remAnalyser);
+        let rSpk = false;
+        if (rRms >= 0.018) {
+          this.duckHoldUntil = now + 650;
+          rSpk = true;
+        } else if (now <= this.duckHoldUntil) {
+          rSpk = true;
+        }
+        if (rSpk !== this.remoteSpeaking) {
+          this.remoteSpeaking = rSpk;
+          changed = true;
+        }
+        Sound.setVoiceDuck(this.remoteSpeaking && !!saveData.voiceDuck);
+      }
+
+      if (changed) this.syncSpeakingIndicators();
+    }, 40);
+  },
+
+  syncSpeakingIndicators() {
+    const tb = document.getElementById("btn-voice");
+    if (tb) {
+      tb.classList.toggle("voice-speaking-me", this.active && this.mode === "mic" && !this.muted && this.localSpeaking);
+      tb.classList.toggle("voice-speaking-peer", this.active && this.remoteSpeaking);
+    }
+    const pt = document.getElementById("vp-peer-talk");
+    if (pt) pt.classList.toggle("show", this.active && this.remoteSpeaking);
+  },
+
+  syncUI() {
+    const tb = document.getElementById("btn-voice");
+    const pill = document.getElementById("vp-status-pill");
+    const idleBox = document.getElementById("vp-actions-idle");
+    const actBox = document.getElementById("vp-actions-active");
+    const btnMute = document.getElementById("btn-v-toggle-mute");
+    const btnUpg = document.getElementById("btn-v-upgrade-mic");
+    const meterWrap = document.getElementById("voice-meter-wrap");
+    const gateMark = document.getElementById("voice-meter-gate");
+    const ovSt = document.getElementById("online-voice-status");
+
+    if (tb) {
+      tb.classList.remove("voice-invite-glow", "voice-on", "voice-muted", "voice-listen");
+      if (!this.active) {
+        if (this.peerInvited) tb.classList.add("voice-invite-glow");
+        tb.innerHTML = `🎤<span class="lbl-long"> ${this.peerInvited ? "加入語音" : "語音"}</span><span id="voice-dot"></span>`;
+      } else if (this.mode === "listen") {
+        tb.classList.add("voice-listen");
+        tb.innerHTML = `🎧<span class="lbl-long"> 只聽中</span><span id="voice-dot"></span>`;
+      } else if (this.muted) {
+        tb.classList.add("voice-muted");
+        tb.innerHTML = `🔇<span class="lbl-long"> 已靜音</span><span id="voice-dot"></span>`;
+      } else {
+        tb.classList.add("voice-on");
+        tb.innerHTML = `🎤<span class="lbl-long"> 開麥中</span><span id="voice-dot"></span>`;
+      }
+    }
+
+    if (idleBox) idleBox.style.display = this.active ? "none" : "flex";
+    if (actBox) actBox.style.display = this.active ? "flex" : "none";
+    if (btnMute) {
+      btnMute.style.display = (this.active && this.mode === "mic") ? "inline-flex" : "none";
+      btnMute.textContent = this.muted ? "🎤 解除靜音 (M)" : "🔇 靜音 (M)";
+      btnMute.style.background = this.muted ? "#166534" : "#991b1b";
+      btnMute.style.borderColor = this.muted ? "#4ade80" : "#f87171";
+    }
+    if (btnUpg) btnUpg.style.display = (this.active && this.mode === "listen") ? "inline-flex" : "none";
+    if (meterWrap) meterWrap.style.display = (this.active && this.mode === "mic") ? "block" : "none";
+    if (gateMark) gateMark.style.left = `${Math.min(85, Math.round(((saveData.voiceVadSens || 22) / 1000) * 420))}%`;
+
+    let stText = "未開啟";
+    let pillCls = "vp-pill";
+    if (this.active) {
+      const cLbl = this.connState === "connected" ? "通話中" : (this.connState === "connecting" ? "連線中..." : (this.connState === "failed" ? "穿透受阻" : "等待好友加入"));
+      if (this.mode === "listen") { stText = `🎧 只聽・${cLbl}`; pillCls = "vp-pill listen"; }
+      else if (this.muted) { stText = `🔇 已靜音・${cLbl}`; pillCls = "vp-pill muted"; }
+      else { stText = `🟢 自由開麥・${cLbl}`; pillCls = "vp-pill on"; }
+    } else if (this.peerInvited) {
+      stText = "🔔 好友邀請語音中";
+      pillCls = "vp-pill on";
+    }
+    if (pill) { pill.textContent = stText; pill.className = pillCls; }
+    if (ovSt) ovSt.textContent = this.active ? stText : (this.peerInvited ? "🔔 好友已開啟語音，點右側加入！" : "未開啟（對戰免手按・按 M 靜音）");
+
+    const chkVad = document.getElementById("chk-v-vad");
+    const chkDuck = document.getElementById("chk-v-duck");
+    const rngVol = document.getElementById("rng-v-vol");
+    if (chkVad) chkVad.checked = !!saveData.voiceVad;
+    if (chkDuck) chkDuck.checked = !!saveData.voiceDuck;
+    if (rngVol) rngVol.value = saveData.voiceVol ?? 90;
+
+    this.syncSpeakingIndicators();
+  },
+
+  // Self-test helper: creates a real local loopback RTCPeerConnection audio call (0 external reqs!)
+  async verifyLoopbackSelfTest() {
+    const ctx = this.ensureAudioCtx();
+    const osc = ctx.createOscillator();
+    const g = ctx.createGain();
+    g.gain.value = 0.02;
+    const dest = ctx.createMediaStreamDestination();
+    osc.connect(g); g.connect(dest); osc.start();
+    const pc1 = new RTCPeerConnection({ iceServers: [] });
+    const pc2 = new RTCPeerConnection({ iceServers: [] });
+    let gotRemoteTrack = false;
+    pc1.onicecandidate = e => { if (e.candidate) pc2.addIceCandidate(e.candidate).catch(() => {}); };
+    pc2.onicecandidate = e => { if (e.candidate) pc1.addIceCandidate(e.candidate).catch(() => {}); };
+    pc2.ontrack = e => { if (e.track && e.track.kind === "audio") gotRemoteTrack = true; };
+    dest.stream.getAudioTracks().forEach(t => pc1.addTrack(t, dest.stream));
+    const offer = await pc1.createOffer();
+    await pc1.setLocalDescription(offer);
+    await pc2.setRemoteDescription(offer);
+    const ans = await pc2.createAnswer();
+    await pc2.setLocalDescription(ans);
+    await pc1.setRemoteDescription(ans);
+    for (let i = 0; i < 30; i++) {
+      if (gotRemoteTrack && (pc1.iceConnectionState === "connected" || pc1.iceConnectionState === "completed")) break;
+      await new Promise(r => setTimeout(r, 80));
+    }
+    const res = {
+      ok: gotRemoteTrack && (pc1.iceConnectionState === "connected" || pc1.iceConnectionState === "completed"),
+      gotRemoteTrack,
+      ice1: pc1.iceConnectionState,
+      ice2: pc2.iceConnectionState
+    };
+    try { osc.stop(); pc1.close(); pc2.close(); } catch (e) {}
+    return res;
   }
 };
 
@@ -3371,8 +4002,42 @@ const UI = {
       Game.paused = false; Game.screen = "TITLE"; Sound.playBgm("title", true); this.syncScreens();
     });
     document.getElementById("btn-online-tb").addEventListener("click", () => { Sound.unlock(); this.openModal("modal-online"); });
+    document.getElementById("btn-voice").addEventListener("click", () => {
+      Sound.unlock();
+      if (Voice.active && Voice.mode === "mic") {
+        Voice.toggleMute(); // 1-tap hands-free Mute/Unmute during live match!
+      } else {
+        Chat.toggle(true);  // Opens Voice panel at top of Chat drawer!
+      }
+    });
     document.getElementById("btn-chat").addEventListener("click", () => { Sound.unlock(); Chat.toggle(); });
     document.getElementById("btn-chat-close").addEventListener("click", () => Chat.toggle(false));
+
+    // Voice panel & online lobby voice controls
+    document.getElementById("btn-v-start-mic")?.addEventListener("click", () => Voice.start("mic"));
+    document.getElementById("btn-v-start-listen")?.addEventListener("click", () => Voice.start("listen"));
+    document.getElementById("btn-v-toggle-mute")?.addEventListener("click", () => Voice.toggleMute());
+    document.getElementById("btn-v-upgrade-mic")?.addEventListener("click", () => Voice.start("mic"));
+    document.getElementById("btn-v-hangup")?.addEventListener("click", () => { Voice.stop(true); UI.toast("📴 已關閉語音通話", 1800); });
+    document.getElementById("btn-ov-mic")?.addEventListener("click", () => Voice.start("mic"));
+    document.getElementById("btn-ov-listen")?.addEventListener("click", () => Voice.start("listen"));
+    document.getElementById("chk-v-vad")?.addEventListener("change", (e) => {
+      saveData.voiceVad = !!e.target.checked;
+      persistSave();
+      Voice.syncUI();
+      UI.toast(saveData.voiceVad ? "🎙 已開啟聲控降噪（過濾鍵盤雜音）" : "🎙 已切換為全時開放收音", 1800);
+    });
+    document.getElementById("chk-v-duck")?.addEventListener("change", (e) => {
+      saveData.voiceDuck = !!e.target.checked;
+      persistSave();
+      Sound.applyVol();
+    });
+    document.getElementById("rng-v-vol")?.addEventListener("input", (e) => {
+      saveData.voiceVol = parseInt(e.target.value, 10) || 0;
+      persistSave();
+      Voice.applyRemoteAudioVol();
+    });
+    Voice.syncUI();
     document.getElementById("btn-guide").addEventListener("click", () => this.openModal("modal-guide"));
     document.getElementById("btn-settings").addEventListener("click", () => { this.renderKeybindTable(); this.openModal("modal-settings"); });
 
@@ -3545,7 +4210,24 @@ window.__SATURN_BOMB_TEST__ = {
     Net.handleIncoming({ t: "profile", name: peerName, color: peerColor });
   },
   disconnectNet: () => Net.disconnect(),
-  getAllPlayerColors: () => Game.players.map(p => ({ id: p.id, name: p.name, colorIdx: p.colorIdx }))
+  getAllPlayerColors: () => Game.players.map(p => ({ id: p.id, name: p.name, colorIdx: p.colorIdx })),
+  getVoiceState: () => ({
+    active: Voice.active, mode: Voice.mode, muted: Voice.muted, connState: Voice.connState,
+    peerInvited: Voice.peerInvited, localSpeaking: Voice.localSpeaking, remoteSpeaking: Voice.remoteSpeaking,
+    voiceDucked: Sound.voiceDucked, bgmVol: Sound.calcBgmVol(),
+    vad: saveData.voiceVad, duck: saveData.voiceDuck, voiceVol: saveData.voiceVol
+  }),
+  testVoiceLoopback: () => Voice.verifyLoopbackSelfTest(),
+  simulateVoiceInvite: (from) => { Net.connected = true; Voice.handleSignal({ t: "v_req", mode: "mic", from }); },
+  simulateVoiceActive: (mode = "mic", remoteSpeaking = false) => {
+    Net.connected = true;
+    Voice.active = true; Voice.mode = mode; Voice.muted = (mode === "listen");
+    Voice.connState = "connected"; Voice.remoteSpeaking = remoteSpeaking;
+    Sound.setVoiceDuck(remoteSpeaking && saveData.voiceDuck);
+    Voice.syncUI();
+  },
+  toggleVoiceMute: () => Voice.toggleMute(),
+  stopVoice: () => Voice.stop(false)
 };
 
 })();
